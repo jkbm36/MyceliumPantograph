@@ -222,9 +222,9 @@
       pointer-events: none;
     }
     .hud {
-      display: flex;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(270px, 330px) auto;
       align-items: center;
-      justify-content: space-between;
       gap: 16px;
       padding: 16px 20px;
       border-top: 1px solid rgba(205, 225, 190, .12);
@@ -232,6 +232,44 @@
     .message { min-width: 0; }
     .message strong { display: block; font-size: .96rem; font-weight: 700; }
     .message span { display: block; margin-top: 4px; color: var(--muted); font-size: .82rem; }
+    .scale-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 128px;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid rgba(205, 225, 190, .14);
+      border-radius: 12px;
+      background: rgba(8, 17, 20, .36);
+    }
+    .scale-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .scale-heading label {
+      color: rgba(237, 242, 217, .8);
+      font-size: .69rem;
+      font-weight: 700;
+    }
+    .scale-heading output { color: var(--gold); font-size: .73rem; font-weight: 800; }
+    .scale-copy input {
+      display: block;
+      width: 100%;
+      height: 15px;
+      margin: 5px 0 2px;
+      accent-color: var(--moss);
+      cursor: pointer;
+    }
+    .scale-copy > span { display: block; color: rgba(167, 179, 165, .78); font-size: .62rem; line-height: 1.25; }
+    .scale-miniature {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 180 / 88;
+      border: 1px solid rgba(169, 214, 129, .16);
+      border-radius: 8px;
+      background: rgba(19, 34, 34, .82);
+      cursor: default;
+      touch-action: auto;
+    }
     .actions { display: flex; flex: 0 0 auto; gap: 9px; }
     button {
       min-height: 42px;
@@ -285,10 +323,25 @@
       .guide-list li > span { width: 22px; height: 22px; font-size: .58rem; }
       .guide-list p { font-size: .68rem; }
       .guide-list strong { font-size: .72rem; }
-      .hud { align-items: flex-start; padding: 13px 12px; }
+      .hud {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 10px;
+        padding: 13px 12px;
+      }
+      .message { grid-column: 1; grid-row: 1; }
       .message strong { font-size: .86rem; }
       .message span { max-width: 220px; font-size: .75rem; line-height: 1.4; }
-      .actions { gap: 6px; }
+      .scale-panel {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        grid-template-columns: minmax(0, 1fr) 112px;
+        gap: 8px;
+        padding: 7px 8px;
+      }
+      .scale-heading label { font-size: .66rem; }
+      .scale-copy > span { font-size: .58rem; }
+      .actions { grid-column: 2; grid-row: 1; gap: 6px; }
       button { min-height: 38px; padding: 0 10px; font-size: .75rem; }
       .footnote { flex-direction: column; gap: 4px; }
     }

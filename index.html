@@ -28,6 +28,17 @@
           <strong id="statusTitle">Trace the network</strong>
           <span id="statusText">Drag the green driver joint along the guide.</span>
         </div>
+        <div class="scale-panel" aria-label="Pantograph scale and miniature preview">
+          <div class="scale-copy">
+            <div class="scale-heading">
+              <label for="scaleRange">Pantograph scale</label>
+              <output id="scaleOutput" for="scaleRange">0.58×</output>
+            </div>
+            <input id="scaleRange" type="range" min="55" max="78" value="58" step="1" aria-describedby="scaleHelp">
+            <span id="scaleHelp">Large driver movement → miniature trace</span>
+          </div>
+          <canvas id="miniature" class="scale-miniature" width="180" height="88" aria-label="Live miniature showing the driver movement reduced by the selected pantograph scale."></canvas>
+        </div>
         <div class="actions">
           <button id="resetButton" type="button" aria-label="Restart current chapter">Restart</button>
           <button id="nextButton" class="primary" type="button" disabled>Next level</button>

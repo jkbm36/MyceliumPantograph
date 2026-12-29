@@ -3,6 +3,10 @@
 
       const canvas = document.getElementById("game");
       const ctx = canvas.getContext("2d");
+      const miniature = document.getElementById("miniature");
+      const miniatureCtx = miniature.getContext("2d");
+      const scaleRange = document.getElementById("scaleRange");
+      const scaleOutput = document.getElementById("scaleOutput");
       const badge = document.getElementById("levelBadge");
       const statusTitle = document.getElementById("statusTitle");
       const statusText = document.getElementById("statusText");
@@ -22,7 +26,7 @@
       ];
       const pivot = { x: 820, y: 300 };
       const patternCenter = { x: 520, y: 300 };
-      const pantographScale = .58;
+      let pantographScale = .58;
       const checkpointCount = 20;
       const networkNodes = [
         [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
@@ -85,13 +89,15 @@
         };
       }
 
-      function startLevel(index) {
+      function startLevel(index, preservePan) {
         levelIndex = index % levels.length;
         level = levels[levelIndex];
         driver = driverPositionForTracer(patternPoint(0));
         interactionMode = null;
-        graphOffset.x = 0;
-        graphOffset.y = 0;
+        if (!preservePan) {
+          graphOffset.x = 0;
+          graphOffset.y = 0;
+        }
         reachedCheckpoints = 0;
         tracePoints = [patternPoint(0)];
         won = false;
@@ -270,6 +276,13 @@
       });
       nextButton.addEventListener("click", () => {
         if (won) startLevel(levelIndex + 1);
+      });
+      scaleRange.addEventListener("input", () => {
+        pantographScale = Number(scaleRange.value) / 100;
+        scaleOutput.textContent = `${pantographScale.toFixed(2)}×`;
+        startLevel(levelIndex, true);
+        statusTitle.textContent = "Scale adjusted";
+        statusText.textContent = `Trace reset at ${pantographScale.toFixed(2)}×. The miniature updates with each joint movement.`;
       });
 
       function burst(x, y) {
@@ -632,6 +645,87 @@
         ctx.textAlign = "right";
         ctx.fillText(`${String(reachedCheckpoints).padStart(2, "0")} / ${checkpointCount} NODES`, W - 24, 574);
         ctx.textAlign = "left";
+        drawMiniature();
+      }
+
+      function drawMiniature() {
+        const width = miniature.width;
+        const height = miniature.height;
+        miniatureCtx.clearRect(0, 0, width, height);
+        miniatureCtx.fillStyle = "rgba(13, 27, 29, .9)";
+        miniatureCtx.fillRect(0, 0, width, height);
+        miniatureCtx.strokeStyle = "rgba(169, 214, 129, .08)";
+        miniatureCtx.lineWidth = 1;
+        for (let x = 18; x < width; x += 18) {
+          miniatureCtx.beginPath();
+          miniatureCtx.moveTo(x, 0);
+          miniatureCtx.lineTo(x, height);
+          miniatureCtx.stroke();
+        }
+        for (let y = 16; y < height; y += 16) {
+          miniatureCtx.beginPath();
+          miniatureCtx.moveTo(0, y);
+          miniatureCtx.lineTo(width, y);
+          miniatureCtx.stroke();
+        }
+
+        const miniaturePoint = point => ({
+          x: width - 15 + (point.x - pivot.x) * .18,
+          y: height / 2 + (point.y - pivot.y) * .18
+        });
+        const origin = miniaturePoint(pivot);
+        const miniatureDriver = miniaturePoint(driver);
+        const miniatureTracer = miniaturePoint(tracerPosition());
+
+        miniatureCtx.beginPath();
+        for (let i = 0; i <= 80; i++) {
+          const point = miniaturePoint(patternPoint(i / 80));
+          if (i === 0) miniatureCtx.moveTo(point.x, point.y);
+          else miniatureCtx.lineTo(point.x, point.y);
+        }
+        miniatureCtx.closePath();
+        miniatureCtx.strokeStyle = "rgba(244, 201, 107, .3)";
+        miniatureCtx.setLineDash([2, 3]);
+        miniatureCtx.stroke();
+        miniatureCtx.setLineDash([]);
+
+        if (tracePoints.length > 1) {
+          miniatureCtx.beginPath();
+          const first = miniaturePoint(tracePoints[0]);
+          miniatureCtx.moveTo(first.x, first.y);
+          for (let i = 1; i < tracePoints.length; i++) {
+            const point = miniaturePoint(tracePoints[i]);
+            miniatureCtx.lineTo(point.x, point.y);
+          }
+          miniatureCtx.strokeStyle = "rgba(169, 214, 129, .95)";
+          miniatureCtx.lineWidth = 2;
+          miniatureCtx.lineCap = "round";
+          miniatureCtx.stroke();
+        }
+
+        miniatureCtx.lineCap = "round";
+        miniatureCtx.lineWidth = 2;
+        miniatureCtx.strokeStyle = "rgba(169, 214, 129, .86)";
+        miniatureCtx.beginPath();
+        miniatureCtx.moveTo(origin.x, origin.y);
+        miniatureCtx.lineTo(miniatureDriver.x, miniatureDriver.y);
+        miniatureCtx.stroke();
+        miniatureCtx.strokeStyle = "rgba(244, 201, 107, .9)";
+        miniatureCtx.beginPath();
+        miniatureCtx.moveTo(origin.x, origin.y);
+        miniatureCtx.lineTo(miniatureTracer.x, miniatureTracer.y);
+        miniatureCtx.stroke();
+
+        for (const joint of [
+          { point: origin, radius: 3.5, color: "#91bc83" },
+          { point: miniatureDriver, radius: 3.5, color: "#b8e889" },
+          { point: miniatureTracer, radius: 3.2, color: "#f4c96b" }
+        ]) {
+          miniatureCtx.beginPath();
+          miniatureCtx.arc(joint.point.x, joint.point.y, joint.radius, 0, Math.PI * 2);
+          miniatureCtx.fillStyle = joint.color;
+          miniatureCtx.fill();
+        }
       }
 
       function frame(time) {
