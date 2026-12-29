@@ -13,20 +13,20 @@
       <div>
         <p class="eyebrow">A subterranean fungal grove</p>
         <h1>Mycelium Pantograph</h1>
-        <p class="subtitle">Follow the living roots. Guide a spore through the glow.</p>
+        <p class="subtitle">Trace luminous paths through the living network.</p>
       </div>
       <div class="level-badge" id="levelBadge">Chapter 01</div>
     </header>
 
     <section class="game-card menu-open" id="gameCard" aria-label="Mycelium Pantograph game">
       <div class="stage" inert>
-        <canvas id="game" width="960" height="600" aria-label="Subterranean fungal grove physics puzzle. Drag the glowing spore backward and release it toward the golden bloom."></canvas>
-        <div class="stage-hint">Drag the spore back, then let go</div>
+        <canvas id="game" width="960" height="600" aria-label="Hyphae pantograph tracing puzzle. Drag the green driver joint to move its linked tracer along the checkpoints."></canvas>
+        <div class="stage-hint">Drag the green driver joint along the golden guide</div>
       </div>
       <div class="hud" inert>
         <div class="message" aria-live="polite">
-          <strong id="statusTitle">Find the bloom</strong>
-          <span id="statusText">Use the mycelium sling to send the spore to the glowing target.</span>
+          <strong id="statusTitle">Trace the network</strong>
+          <span id="statusText">Drag the green driver joint along the guide.</span>
         </div>
         <div class="actions">
           <button id="resetButton" type="button" aria-label="Restart current chapter">Restart</button>
@@ -38,7 +38,7 @@
           <div class="menu-lead">
             <p class="menu-kicker"><span class="kicker-dot"></span> FIELD GUIDE · CHAPTER 01</p>
             <h2 id="menuTitle">Awaken the grove</h2>
-            <p class="menu-intro">A quiet world is waiting beneath the roots. Send a little life toward the light.</p>
+            <p class="menu-intro">Move the living joints of a fungal pantograph and trace the patterns it reveals.</p>
             <button id="startButton" class="primary start-button" type="button">
               <span>Start exploring</span><span class="start-arrow" aria-hidden="true">→</span>
             </button>
@@ -48,18 +48,18 @@
             <p class="guide-kicker">HOW TO PLAY</p>
             <h3>Rules of the grove</h3>
             <ol class="guide-list">
-              <li><span>01</span><p><strong>Pull back</strong>Drag the glowing spore away from its anchor to aim.</p></li>
-              <li><span>02</span><p><strong>Let go</strong>Release to launch. A longer pull sends it farther.</p></li>
-              <li><span>03</span><p><strong>Find the bloom</strong>Guide the spore into the golden target; avoid the shelves.</p></li>
-              <li><span>04</span><p><strong>Try again</strong>Use Restart to reset the chapter and change your shot.</p></li>
+              <li><span>01</span><p><strong>Move the driver</strong>Drag the bright green joint to move the linked arms.</p></li>
+              <li><span>02</span><p><strong>Follow the guide</strong>The golden tracer moves at a smaller scale.</p></li>
+              <li><span>03</span><p><strong>Connect the nodes</strong>Trace the glowing checkpoints in order.</p></li>
+              <li><span>04</span><p><strong>Grow the network</strong>Restart a chapter or continue to the next pattern.</p></li>
             </ol>
           </div>
         </section>
       </div>
     </section>
     <div class="footnote">
-      <span>Each bloom is a new little puzzle.</span>
-      <span>Tip: a shorter pull gives you a gentler arc.</span>
+      <span>Trace every glowing checkpoint to complete a chapter.</span>
+      <span>The linked tracer follows your driver joint at a smaller scale.</span>
     </div>
   </main>
   <script src="game.js" defer></script>

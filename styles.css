@@ -204,8 +204,9 @@
       height: auto;
       aspect-ratio: 960 / 600;
       touch-action: none;
-      cursor: crosshair;
+      cursor: grab;
     }
+    canvas.is-dragging { cursor: grabbing; }
     .stage-hint {
       position: absolute;
       top: 14px;

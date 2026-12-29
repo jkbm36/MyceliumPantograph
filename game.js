@@ -16,66 +16,85 @@
       const W = 960;
       const H = 600;
       const levels = [
-        {
-          start: { x: 145, y: 430 },
-          anchor: { x: 145, y: 430 },
-          target: { x: 790, y: 430 },
-          platforms: [
-            { x: 310, y: 465, w: 230, h: 24 },
-            { x: 610, y: 490, w: 175, h: 24 }
-          ],
-          hint: "A low, steady pull will clear the first shelf."
-        },
-        {
-          start: { x: 130, y: 445 },
-          anchor: { x: 130, y: 445 },
-          target: { x: 820, y: 215 },
-          platforms: [
-            { x: 270, y: 445, w: 240, h: 24 },
-            { x: 570, y: 345, w: 190, h: 24 },
-            { x: 355, y: 205, w: 165, h: 22 }
-          ],
-          hint: "Thread the gap between the shelves."
-        },
-        {
-          start: { x: 125, y: 440 },
-          anchor: { x: 125, y: 440 },
-          target: { x: 835, y: 145 },
-          platforms: [
-            { x: 260, y: 475, w: 250, h: 23 },
-            { x: 545, y: 390, w: 190, h: 23 },
-            { x: 320, y: 295, w: 185, h: 23 },
-            { x: 605, y: 220, w: 180, h: 23 }
-          ],
-          hint: "A high arc, then a soft landing."
-        }
+        { name: "Spore loop", shape: "loop", hint: "Trace the circular loop clockwise." },
+        { name: "Twin current", shape: "figure-eight", hint: "Cross the center to connect both lobes." },
+        { name: "Bloom lattice", shape: "flower", hint: "Follow each petal around the bloom." }
+      ];
+      const pivot = { x: 820, y: 300 };
+      const patternCenter = { x: 520, y: 300 };
+      const pantographScale = .58;
+      const checkpointCount = 20;
+      const networkNodes = [
+        [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
+        [245, 254], [202, 390], [303, 121], [346, 192], [367, 445], [443, 126],
+        [420, 246], [450, 420], [553, 118], [607, 180], [650, 268], [617, 400],
+        [708, 145], [740, 326], [830, 113], [904, 190], [875, 316], [918, 436],
+        [786, 476], [680, 500], [510, 500], [280, 500]
+      ];
+      const networkEdges = [
+        [0, 1], [1, 2], [0, 3], [3, 4], [4, 7], [2, 5], [5, 6], [6, 4],
+        [5, 8], [8, 9], [9, 6], [7, 10], [9, 11], [11, 12], [12, 13],
+        [11, 14], [14, 15], [15, 16], [16, 17], [16, 19], [15, 18],
+        [18, 19], [18, 20], [20, 21], [21, 22], [22, 23], [23, 24],
+        [24, 25], [25, 17], [17, 26], [26, 13], [7, 27], [27, 10], [12, 9]
       ];
 
       let levelIndex = 0;
       let level;
-      let spore;
-      let dragging = false;
-      let pointer = null;
-      let shots = 0;
+      let driver;
+      let draggingHandle = false;
+      let reachedCheckpoints = 0;
+      let tracePoints = [];
       let won = false;
-      let lost = false;
       let gameStarted = false;
       let particles = [];
       let lastTime = 0;
 
+      function patternPoint(progress) {
+        const angle = progress * Math.PI * 2;
+        let x;
+        let y;
+        if (level.shape === "loop") {
+          x = 72 * Math.cos(angle);
+          y = 72 * Math.sin(angle);
+        } else if (level.shape === "figure-eight") {
+          x = 78 * Math.sin(angle);
+          y = 48 * Math.sin(angle * 2);
+        } else {
+          const radius = 51 + 19 * Math.cos(angle * 5);
+          x = radius * Math.cos(angle);
+          y = radius * Math.sin(angle);
+        }
+        return { x: patternCenter.x + x, y: patternCenter.y + y };
+      }
+
+      function tracerPosition() {
+        return {
+          x: pivot.x + (driver.x - pivot.x) * pantographScale,
+          y: pivot.y + (driver.y - pivot.y) * pantographScale
+        };
+      }
+
+      function driverPositionForTracer(point) {
+        return {
+          x: pivot.x + (point.x - pivot.x) / pantographScale,
+          y: pivot.y + (point.y - pivot.y) / pantographScale
+        };
+      }
+
       function startLevel(index) {
         levelIndex = index % levels.length;
         level = levels[levelIndex];
-        spore = { x: level.start.x, y: level.start.y, vx: 0, vy: 0, r: 13, moving: false };
-        dragging = false;
-        pointer = null;
-        shots = 0;
+        driver = driverPositionForTracer(patternPoint(0));
+        draggingHandle = false;
+        reachedCheckpoints = 0;
+        tracePoints = [patternPoint(0)];
         won = false;
-        lost = false;
         particles = [];
+        canvas.classList.remove("is-dragging");
         badge.textContent = `Chapter ${String(levelIndex + 1).padStart(2, "0")}`;
-        statusTitle.textContent = "Find the bloom";
-        statusText.textContent = `${level.hint} Drag the spore to aim.`;
+        statusTitle.textContent = "Ready to trace";
+        statusText.textContent = `0 / ${checkpointCount} nodes · ${level.hint}`;
         nextButton.disabled = true;
       }
 
@@ -87,52 +106,71 @@
         };
       }
 
+      function distanceToSegment(point, start, end) {
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const lengthSquared = dx * dx + dy * dy;
+        const progress = lengthSquared === 0
+          ? 0
+          : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+        return Math.hypot(point.x - (start.x + progress * dx), point.y - (start.y + progress * dy));
+      }
+
+      function traceSegment(start, end) {
+        if (Math.hypot(end.x - start.x, end.y - start.y) < 1.5) return;
+        tracePoints.push(end);
+        if (tracePoints.length > 2400) tracePoints.shift();
+
+        while (reachedCheckpoints < checkpointCount) {
+          const checkpoint = patternPoint(reachedCheckpoints / checkpointCount);
+          if (distanceToSegment(checkpoint, start, end) > 19) break;
+          reachedCheckpoints++;
+        }
+
+        if (reachedCheckpoints === checkpointCount) {
+          won = true;
+          draggingHandle = false;
+          canvas.classList.remove("is-dragging");
+          const tracer = tracerPosition();
+          burst(tracer.x, tracer.y);
+          statusTitle.textContent = "Network complete";
+          statusText.textContent = `${level.name} traced. Continue to grow the next pattern.`;
+          nextButton.disabled = false;
+          return;
+        }
+
+        statusText.textContent = `${reachedCheckpoints} / ${checkpointCount} nodes · ${level.hint}`;
+      }
+
       canvas.addEventListener("pointerdown", event => {
-        if (!gameStarted || spore.moving || won || lost) return;
+        if (!gameStarted || won) return;
         const pos = toWorld(event);
-        const dx = pos.x - spore.x;
-        const dy = pos.y - spore.y;
-        if (dx * dx + dy * dy > 38 * 38) return;
-        dragging = true;
-        pointer = pos;
+        if (Math.hypot(pos.x - driver.x, pos.y - driver.y) > 38) return;
+        draggingHandle = true;
+        canvas.classList.add("is-dragging");
+        statusTitle.textContent = "Tracing the hypha";
         canvas.setPointerCapture(event.pointerId);
       });
 
       canvas.addEventListener("pointermove", event => {
-        if (!dragging) return;
+        if (!draggingHandle) return;
         const pos = toWorld(event);
-        const dx = pos.x - level.anchor.x;
-        const dy = pos.y - level.anchor.y;
-        const length = Math.hypot(dx, dy);
-        const maxPull = 105;
-        const factor = length > maxPull ? maxPull / length : 1;
-        spore.x = level.anchor.x + dx * factor;
-        spore.y = level.anchor.y + dy * factor;
-        pointer = pos;
+        const previous = tracerPosition();
+        driver.x = Math.max(110, Math.min(560, pos.x));
+        driver.y = Math.max(75, Math.min(525, pos.y));
+        traceSegment(previous, tracerPosition());
       });
 
-      function launch() {
-        if (!dragging) return;
-        dragging = false;
-        const dx = level.anchor.x - spore.x;
-        const dy = level.anchor.y - spore.y;
-        const pull = Math.hypot(dx, dy);
-        if (pull < 9) {
-          spore.x = level.start.x;
-          spore.y = level.start.y;
-          return;
-        }
-        shots++;
-        const power = 9;
-        spore.vx = dx * power;
-        spore.vy = dy * power;
-        spore.moving = true;
-        statusTitle.textContent = "Spore in flight";
-        statusText.textContent = "Watch the arc. Restart to try a different pull.";
+      function stopTracing() {
+        if (!draggingHandle) return;
+        draggingHandle = false;
+        canvas.classList.remove("is-dragging");
+        if (!won) statusTitle.textContent = "Trace paused";
       }
 
-      canvas.addEventListener("pointerup", launch);
-      canvas.addEventListener("pointercancel", launch);
+      canvas.addEventListener("pointerup", stopTracing);
+      canvas.addEventListener("pointercancel", stopTracing);
+      canvas.addEventListener("lostpointercapture", stopTracing);
 
       resetButton.addEventListener("click", () => startLevel(levelIndex));
       mainMenu.addEventListener("keydown", event => {
@@ -153,26 +191,6 @@
         if (won) startLevel(levelIndex + 1);
       });
 
-      function collidePlatforms() {
-        for (const p of level.platforms) {
-          const nearestX = Math.max(p.x, Math.min(spore.x, p.x + p.w));
-          const nearestY = Math.max(p.y, Math.min(spore.y, p.y + p.h));
-          const dx = spore.x - nearestX;
-          const dy = spore.y - nearestY;
-          if (dx * dx + dy * dy >= spore.r * spore.r) continue;
-
-          if (Math.abs(dx) > Math.abs(dy)) {
-            spore.x = dx < 0 ? p.x - spore.r : p.x + p.w + spore.r;
-            spore.vx *= -.56;
-          } else {
-            spore.y = dy < 0 ? p.y - spore.r : p.y + p.h + spore.r;
-            if (spore.vy > 0) spore.vy *= -.48;
-            else spore.vy *= -.3;
-            spore.vx *= .88;
-          }
-        }
-      }
-
       function burst(x, y) {
         for (let i = 0; i < 32; i++) {
           const angle = Math.random() * Math.PI * 2;
@@ -182,35 +200,6 @@
       }
 
       function update(dt) {
-        if (spore.moving && !won && !lost) {
-          const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
-          const step = dt / steps;
-          for (let i = 0; i < steps; i++) {
-            spore.vy += 760 * step;
-            spore.x += spore.vx * step;
-            spore.y += spore.vy * step;
-            collidePlatforms();
-            spore.vx *= Math.pow(.999, step * 60);
-            const dx = spore.x - level.target.x;
-            const dy = spore.y - level.target.y;
-            if (dx * dx + dy * dy < 30 * 30) {
-              won = true;
-              spore.moving = false;
-              burst(level.target.x, level.target.y);
-              statusTitle.textContent = "Bloom reached!";
-              statusText.textContent = `Beautifully done — ${shots} ${shots === 1 ? "launch" : "launches"}.`;
-              nextButton.disabled = false;
-              break;
-            }
-            if (spore.x < -40 || spore.x > W + 40 || spore.y > H + 45 || spore.y < -60) {
-              lost = true;
-              spore.moving = false;
-              statusTitle.textContent = "The spore drifted away";
-              statusText.textContent = "Restart and tune your pull to find a better path.";
-              break;
-            }
-          }
-        }
         particles = particles.filter(p => p.life > 0);
         for (const p of particles) {
           p.x += p.vx;
@@ -391,105 +380,158 @@
         ctx.restore();
       }
 
-      function drawPlatform(p) {
+      function drawHyphaeNetwork(time) {
         ctx.save();
-        ctx.fillStyle = "#344b3b";
-        ctx.strokeStyle = "rgba(189, 218, 147, .42)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.roundRect(p.x, p.y, p.w, p.h, 8);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "rgba(191, 220, 147, .24)";
-        ctx.beginPath();
-        ctx.roundRect(p.x + 5, p.y + 4, p.w - 10, 4, 3);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawTarget(time) {
-        const pulse = 1 + Math.sin(time * .004) * .08;
-        ctx.save();
-        ctx.translate(level.target.x, level.target.y);
-        ctx.scale(pulse, pulse);
-        ctx.shadowColor = "#f4c96b";
-        ctx.shadowBlur = 28;
-        ctx.fillStyle = "rgba(244, 201, 107, .14)";
-        ctx.beginPath();
-        ctx.arc(0, 0, 27, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = "rgba(244, 201, 107, .82)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 15, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = "#f4c96b";
-        ctx.beginPath();
-        ctx.arc(0, 0, 6, 0, Math.PI * 2);
-        ctx.fill();
-        for (let i = 0; i < 5; i++) {
-          const a = i * Math.PI * 2 / 5 + time * .0004;
+        ctx.globalAlpha = .32;
+        ctx.lineCap = "round";
+        for (let i = 0; i < networkEdges.length; i++) {
+          const edge = networkEdges[i];
+          const start = networkNodes[edge[0]];
+          const end = networkNodes[edge[1]];
+          const bend = (i % 3 - 1) * 10;
           ctx.beginPath();
-          ctx.ellipse(Math.cos(a) * 20, Math.sin(a) * 20, 4, 8, a, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(244, 201, 107, .72)";
+          ctx.moveTo(start[0], start[1]);
+          ctx.quadraticCurveTo((start[0] + end[0]) / 2 + bend, (start[1] + end[1]) / 2 - bend, end[0], end[1]);
+          ctx.strokeStyle = "rgba(126, 187, 153, .52)";
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+        for (let i = 0; i < networkNodes.length; i++) {
+          const node = networkNodes[i];
+          const pulse = 1 + Math.sin(time * .0015 + i) * .22;
+          ctx.beginPath();
+          ctx.arc(node[0], node[1], (i % 4 === 0 ? 3.2 : 2) * pulse, 0, Math.PI * 2);
+          ctx.fillStyle = i % 4 === 0 ? "rgba(176, 222, 169, .75)" : "rgba(123, 194, 157, .68)";
           ctx.fill();
         }
         ctx.restore();
       }
 
-      function drawLattice(time) {
-        const ax = level.anchor.x;
-        const ay = level.anchor.y;
-        const bx = dragging ? spore.x : ax;
-        const by = dragging ? spore.y : ay;
+      function drawTarget(time) {
         ctx.save();
-        ctx.lineCap = "round";
-        ctx.shadowColor = "#a9d681";
-        ctx.shadowBlur = dragging ? 16 : 9;
-        line(ax, ay, bx, by, "rgba(169, 214, 129, .95)", 4);
-        ctx.shadowBlur = 0;
-        if (dragging) {
-          const dx = ax - spore.x;
-          const dy = ay - spore.y;
-          ctx.beginPath();
-          ctx.moveTo(spore.x, spore.y);
-          ctx.lineTo(spore.x + dx * 1.4, spore.y + dy * 1.4);
-          ctx.strokeStyle = "rgba(244, 201, 107, .48)";
-          ctx.setLineDash([6, 7]);
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        ctx.fillStyle = "#a9d681";
         ctx.beginPath();
-        ctx.arc(ax, ay, 7, 0, Math.PI * 2);
-        ctx.fill();
+        for (let i = 0; i <= 160; i++) {
+          const point = patternPoint(i / 160);
+          if (i === 0) ctx.moveTo(point.x, point.y);
+          else ctx.lineTo(point.x, point.y);
+        }
+        ctx.closePath();
+        ctx.shadowColor = "#f4c96b";
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = "rgba(244, 201, 107, .54)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([3, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.shadowBlur = 0;
+
+        for (let i = 0; i < checkpointCount; i++) {
+          const point = patternPoint(i / checkpointCount);
+          const complete = i < reachedCheckpoints;
+          const active = i === reachedCheckpoints && !won;
+          const pulse = active ? 1 + Math.sin(time * .006) * .18 : 1;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, (active ? 7 : complete ? 4.5 : 3) * pulse, 0, Math.PI * 2);
+          ctx.fillStyle = complete ? "#a9d681" : active ? "#ffe39b" : "rgba(244, 201, 107, .52)";
+          ctx.fill();
+          if (active) {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 12 * pulse, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(244, 201, 107, .72)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
         ctx.restore();
       }
 
-      function drawSpore() {
+      function drawTrace() {
+        if (tracePoints.length < 2) return;
         ctx.save();
-        ctx.shadowColor = "#e9f4b4";
-        ctx.shadowBlur = 20;
-        ctx.fillStyle = "#d8eba0";
         ctx.beginPath();
-        ctx.arc(spore.x, spore.y, spore.r, 0, Math.PI * 2);
+        ctx.moveTo(tracePoints[0].x, tracePoints[0].y);
+        for (let i = 1; i < tracePoints.length; i++) {
+          ctx.lineTo(tracePoints[i].x, tracePoints[i].y);
+        }
+        ctx.strokeStyle = "rgba(154, 235, 190, .94)";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.shadowColor = "#85e0ad";
+        ctx.shadowBlur = 13;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawLink(start, end, color, width) {
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 8;
+        line(start.x, start.y, end.x, end.y, color, width);
+        ctx.restore();
+      }
+
+      function drawJoint(point, radius, color, label, time) {
+        const pulse = label === "DRIVER" && draggingHandle ? 1 + Math.sin(time * .012) * .12 : 1;
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = label === "TRACER" || label === "DRIVER" ? 21 : 12;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, radius * pulse, 0, Math.PI * 2);
         ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.fillStyle = "#f5ffd4";
+        ctx.strokeStyle = "rgba(241, 247, 217, .8)";
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(spore.x - 4, spore.y - 5, 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(point.x, point.y, radius * pulse + 4, 0, Math.PI * 2);
+        ctx.stroke();
+        if (label) {
+          ctx.fillStyle = "rgba(237, 242, 217, .82)";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textBaseline = "middle";
+          ctx.fillText(label, point.x + radius + 10, point.y);
+        }
         ctx.restore();
+      }
+
+      function drawPantograph(time) {
+        const dx = driver.x - pivot.x;
+        const dy = driver.y - pivot.y;
+        const length = Math.hypot(dx, dy) || 1;
+        const normal = { x: -dy / length, y: dx / length };
+        const tracer = tracerPosition();
+        const jointA = {
+          x: pivot.x + dx * .46 + normal.x * 46,
+          y: pivot.y + dy * .46 + normal.y * 46
+        };
+        const jointB = {
+          x: pivot.x + dx * .73 - normal.x * 30,
+          y: pivot.y + dy * .73 - normal.y * 30
+        };
+
+        drawLink(pivot, driver, "rgba(169, 214, 129, .86)", 5);
+        drawLink(pivot, tracer, "rgba(244, 201, 107, .76)", 3);
+        drawLink(driver, jointA, "rgba(142, 207, 160, .76)", 3);
+        drawLink(jointA, tracer, "rgba(142, 207, 160, .76)", 3);
+        drawLink(pivot, jointA, "rgba(121, 183, 153, .62)", 2);
+        drawLink(jointA, jointB, "rgba(121, 183, 153, .7)", 2.5);
+        drawLink(jointB, driver, "rgba(121, 183, 153, .66)", 2);
+        drawLink(jointB, tracer, "rgba(121, 183, 153, .66)", 2);
+
+        drawJoint(pivot, 9, "#91bc83", "PIVOT", time);
+        drawJoint(jointA, 7, "#7fc8a0", "", time);
+        drawJoint(jointB, 6, "#7fc8a0", "", time);
+        drawJoint(driver, 12, "#b8e889", "DRIVER", time);
+        drawJoint(tracer, 10, "#f4c96b", "TRACER", time);
       }
 
       function draw(time) {
         drawBackground(time);
+        drawHyphaeNetwork(time);
         drawTarget(time);
-        level.platforms.forEach(drawPlatform);
-        drawLattice(time);
-        drawSpore();
+        drawTrace();
+        drawPantograph(time);
         for (const p of particles) {
           ctx.globalAlpha = Math.max(0, p.life);
           ctx.fillStyle = "#f4c96b";
@@ -500,7 +542,10 @@
         ctx.globalAlpha = 1;
         ctx.fillStyle = "rgba(237, 242, 217, .55)";
         ctx.font = "600 12px system-ui, sans-serif";
-        ctx.fillText(`LAUNCH ${String(shots).padStart(2, "0")}`, 24, 574);
+        ctx.fillText(`PANTOGRAPH · ${pantographScale.toFixed(2)}×`, 24, 574);
+        ctx.textAlign = "right";
+        ctx.fillText(`${String(reachedCheckpoints).padStart(2, "0")} / ${checkpointCount} NODES`, W - 24, 574);
+        ctx.textAlign = "left";
       }
 
       function frame(time) {
