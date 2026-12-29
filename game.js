@@ -21,10 +21,21 @@
       const accuracyHint = document.getElementById("accuracyHint");
       const livesDisplay = document.getElementById("livesDisplay");
       const resetButton = document.getElementById("resetButton");
+      const pauseButton = document.getElementById("pauseButton");
+      const soundButton = document.getElementById("soundButton");
       const nextButton = document.getElementById("nextButton");
       const mainMenu = document.getElementById("mainMenu");
       const startButton = document.getElementById("startButton");
       const gameCard = document.getElementById("gameCard");
+      const stateScreen = document.getElementById("stateScreen");
+      const stateEmblem = document.getElementById("stateEmblem");
+      const stateKicker = document.getElementById("stateKicker");
+      const stateTitle = document.getElementById("stateTitle");
+      const stateText = document.getElementById("stateText");
+      const stateHint = document.getElementById("stateHint");
+      const statePrimary = document.getElementById("statePrimary");
+      const stateSecondary = document.getElementById("stateSecondary");
+      const stateTertiary = document.getElementById("stateTertiary");
       const stage = document.querySelector(".stage");
       const stageHint = document.getElementById("stageHint");
       const tutorialGuide = document.getElementById("tutorialGuide");
@@ -105,8 +116,130 @@
       let currentEmpState = "";
       let won = false;
       let gameStarted = false;
+      let gameState = "menu";
+      let frozenAt = 0;
+      let soundEnabled = true;
+      let audioContext = null;
+      let masterGain = null;
+      let musicGain = null;
+      let ambientSource = null;
       let particles = [];
       let lastTime = 0;
+
+      function createAmbientTrack(context) {
+        const duration = 12;
+        const sampleRate = context.sampleRate;
+        const buffer = context.createBuffer(1, Math.ceil(sampleRate * duration), sampleRate);
+        const samples = buffer.getChannelData(0);
+        const notes = [261.63, 349.23, 392, 523.25, 392, 349.23, 293.66, 349.23, 261.63, 293.66, 349.23, 392, 349.23, 293.66, 220, 261.63];
+
+        for (let i = 0; i < samples.length; i++) {
+          const time = i / sampleRate;
+          const noteTime = time % .75;
+          const frequency = notes[Math.floor(time / .75) % notes.length];
+          const envelope = Math.min(1, noteTime / .08) * Math.exp(-noteTime * 1.15);
+          const melody = (Math.sin(2 * Math.PI * frequency * noteTime)
+            + .18 * Math.sin(4 * Math.PI * frequency * noteTime)) * envelope * .1;
+          const pad = .045 * Math.sin(2 * Math.PI * 110 * time)
+            + .022 * Math.sin(2 * Math.PI * 165 * time);
+          samples[i] = (melody + pad) * .55;
+        }
+        return buffer;
+      }
+
+      function reportAudioError(error) {
+        console.error("Audio playback failed.", error);
+        soundEnabled = false;
+        soundButton.disabled = true;
+        soundButton.textContent = "Sound unavailable";
+        soundButton.setAttribute("aria-label", "Sound unavailable");
+        soundButton.setAttribute("aria-pressed", "false");
+      }
+
+      function initializeAudio() {
+        if (audioContext) return true;
+        const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextConstructor) {
+          soundButton.disabled = true;
+          soundButton.textContent = "Sound unavailable";
+          soundButton.setAttribute("aria-label", "Sound unavailable");
+          soundButton.setAttribute("aria-pressed", "false");
+          return false;
+        }
+
+        try {
+          audioContext = new AudioContextConstructor();
+        } catch (error) {
+          reportAudioError(error);
+          return false;
+        }
+
+        masterGain = audioContext.createGain();
+        masterGain.gain.value = soundEnabled ? .65 : 0;
+        masterGain.connect(audioContext.destination);
+        musicGain = audioContext.createGain();
+        musicGain.gain.value = .45;
+        musicGain.connect(masterGain);
+        ambientSource = audioContext.createBufferSource();
+        ambientSource.buffer = createAmbientTrack(audioContext);
+        ambientSource.loop = true;
+        ambientSource.connect(musicGain);
+        ambientSource.start();
+        return true;
+      }
+
+      function resumeAudio() {
+        if (!soundEnabled || !gameStarted || gameState !== "playing" || !initializeAudio()) return;
+        if (audioContext.state === "suspended") audioContext.resume().catch(reportAudioError);
+      }
+
+      function suspendAudio() {
+        if (audioContext && audioContext.state === "running") {
+          audioContext.suspend().catch(reportAudioError);
+        }
+      }
+
+      function updateSoundButton() {
+        soundButton.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+        soundButton.setAttribute("aria-label", soundEnabled ? "Sound on" : "Sound off");
+        soundButton.setAttribute("aria-pressed", String(soundEnabled));
+      }
+
+      function updatePauseButton() {
+        const label = gameState === "paused" ? "Resume" : "Pause";
+        pauseButton.textContent = label;
+        pauseButton.setAttribute("aria-label", `${label} game`);
+      }
+
+      function playCollisionSound() {
+        if (!soundEnabled || !initializeAudio()) return;
+        const play = () => {
+          if (!soundEnabled || audioContext.state !== "running") return;
+          const now = audioContext.currentTime;
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(420, now);
+          oscillator.frequency.exponentialRampToValueAtTime(115, now + .24);
+          gain.gain.setValueAtTime(.0001, now);
+          gain.gain.exponentialRampToValueAtTime(.24, now + .025);
+          gain.gain.exponentialRampToValueAtTime(.0001, now + .27);
+          oscillator.connect(gain);
+          gain.connect(masterGain);
+          oscillator.onended = () => {
+            oscillator.disconnect();
+            gain.disconnect();
+          };
+          oscillator.start(now);
+          oscillator.stop(now + .28);
+        };
+
+        if (audioContext.state === "suspended") {
+          audioContext.resume().then(play).catch(reportAudioError);
+        } else {
+          play();
+        }
+      }
 
       function patternPoint(progress) {
         const angle = progress * Math.PI * 2;
@@ -149,7 +282,15 @@
         levelIndex = nextLevelIndex;
         level = levels[levelIndex];
         checkpointCount = level.checkpoints;
-        if (gameStarted) levelClockStart = performance.now();
+        if (gameStarted) {
+          levelClockStart = performance.now();
+          gameState = "playing";
+          frozenAt = 0;
+          stateScreen.hidden = true;
+          stage.inert = false;
+          hud.inert = false;
+          updatePauseButton();
+        }
         blueprintSegments = [];
         for (let i = 0; i < blueprintSegmentCount; i++) {
           blueprintSegments.push([
@@ -192,6 +333,147 @@
         updateSporeStatus(gameStarted ? performance.now() : hazardClockStart);
         updateEmpStatus(gameStarted ? performance.now() : levelClockStart);
         nextButton.disabled = true;
+        nextButton.hidden = levelIndex === levels.length - 1;
+        if (gameStarted) resumeAudio();
+      }
+
+      function showStateScreen(mode, accuracy) {
+        const nextChapter = String(levelIndex + 2).padStart(2, "0");
+        const screens = {
+          paused: {
+            emblem: "Ⅱ",
+            kicker: "GROVE PAUSED",
+            title: "The grove can wait",
+            text: "Your trace, spores, and EMP cycle are paused.",
+            primary: "Resume",
+            secondary: "Restart chapter",
+            tertiary: "Return to field guide",
+            hint: "Press P or Escape to resume."
+          },
+          "level-clear": {
+            emblem: "✦",
+            kicker: "CHAPTER VERIFIED",
+            title: `Chapter ${String(levelIndex + 1).padStart(2, "0")} complete`,
+            text: `${level.name} traced at ${accuracy}% accuracy. The next grove is ready.`,
+            primary: `Continue to Chapter ${nextChapter}`,
+            secondary: "Replay chapter",
+            tertiary: "Return to field guide",
+            hint: "Your progress is ready to continue."
+          },
+          victory: {
+            emblem: "✺",
+            kicker: "THE GROVE IS THRIVING",
+            title: "A living masterpiece",
+            text: "All three chapters are complete. The pantograph has restored the fungal grove.",
+            primary: "Play again",
+            secondary: "Return to field guide",
+            hint: "Start a new run whenever you are ready."
+          },
+          "game-over": {
+            emblem: "✧",
+            kicker: "THE TRAIL FADES",
+            title: "Game over",
+            text: `${level.name} has overwhelmed the pantograph. Restart this chapter to try again.`,
+            primary: "Restart chapter",
+            secondary: "Return to field guide",
+            hint: "Your next attempt begins with three hearts."
+          }
+        };
+        const screen = screens[mode];
+        if (!screen) return;
+        gameState = mode;
+        frozenAt = performance.now();
+        interactionMode = null;
+        lastJointPointerPosition = null;
+        canvas.classList.remove("is-dragging");
+        stateEmblem.textContent = screen.emblem;
+        stateKicker.textContent = screen.kicker;
+        stateTitle.textContent = screen.title;
+        stateText.textContent = screen.text;
+        statePrimary.textContent = screen.primary;
+        stateSecondary.textContent = screen.secondary;
+        stateTertiary.textContent = screen.tertiary || "";
+        stateSecondary.hidden = !screen.secondary;
+        stateTertiary.hidden = !screen.tertiary;
+        stateHint.textContent = screen.hint;
+        stateScreen.hidden = false;
+        stage.inert = true;
+        hud.inert = true;
+        updatePauseButton();
+        suspendAudio();
+        statePrimary.focus({ preventScroll: true });
+      }
+
+      function pauseGame() {
+        if (gameState === "playing") showStateScreen("paused");
+      }
+
+      function resumeGame() {
+        if (gameState !== "paused") return;
+        const now = performance.now();
+        const pauseDuration = now - frozenAt;
+        hazardClockStart += pauseDuration;
+        levelClockStart += pauseDuration;
+        if (sporeInvulnerableUntil) sporeInvulnerableUntil += pauseDuration;
+        if (damageFlashUntil > frozenAt) damageFlashUntil += pauseDuration;
+        frozenAt = 0;
+        gameState = "playing";
+        stateScreen.hidden = true;
+        stage.inert = false;
+        hud.inert = false;
+        lastTime = now;
+        updatePauseButton();
+        resumeAudio();
+        canvas.focus({ preventScroll: true });
+      }
+
+      function restartCurrentLevel() {
+        livesRemaining = 3;
+        startLevel(levelIndex);
+        canvas.focus({ preventScroll: true });
+      }
+
+      function returnToMainMenu() {
+        suspendAudio();
+        gameStarted = false;
+        gameState = "menu";
+        frozenAt = 0;
+        livesRemaining = 3;
+        stateScreen.hidden = true;
+        mainMenu.hidden = false;
+        gameCard.classList.add("menu-open");
+        stage.inert = true;
+        hud.inert = true;
+        startLevel(0);
+        startButton.focus({ preventScroll: true });
+      }
+
+      function startNewGame() {
+        gameStarted = true;
+        gameState = "playing";
+        livesRemaining = 3;
+        hazardClockStart = performance.now();
+        levelClockStart = hazardClockStart;
+        spores.forEach(spore => { spore.wasColliding = false; });
+        sporeInvulnerableUntil = 0;
+        mainMenu.hidden = true;
+        gameCard.classList.remove("menu-open");
+        stage.inert = false;
+        hud.inert = false;
+        startLevel(0);
+        canvas.focus({ preventScroll: true });
+      }
+
+      function handleStatePrimary() {
+        if (gameState === "paused") resumeGame();
+        else if (gameState === "level-clear") startLevel(levelIndex + 1);
+        else if (gameState === "victory") startNewGame();
+        else if (gameState === "game-over") restartCurrentLevel();
+      }
+
+      function handleStateSecondary() {
+        if (gameState === "paused" || gameState === "level-clear") restartCurrentLevel();
+        else if (gameState === "victory" || gameState === "game-over") returnToMainMenu();
       }
 
       function toWorld(event) {
