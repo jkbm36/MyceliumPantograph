@@ -35,6 +35,7 @@
       const checkpointCount = 20;
       const accuracyTolerance = 16;
       const requiredAccuracy = 85;
+      const accuracyWindowSize = 120;
       const blueprintSegmentCount = 180;
       const networkNodes = [
         [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
@@ -61,6 +62,7 @@
       let reachedCheckpoints = 0;
       let tracePoints = [];
       let blueprintSegments = [];
+      let accuracyWindow = [];
       let accuracySamples = 0;
       let accurateSamples = 0;
       let won = false;
@@ -120,6 +122,7 @@
         }
         reachedCheckpoints = 0;
         tracePoints = [patternPoint(0)];
+        accuracyWindow = [];
         accuracySamples = 0;
         accurateSamples = 0;
         won = false;
@@ -193,11 +196,11 @@
         accuracyMeter.classList.toggle("is-verified", hasSamples && accuracy >= requiredAccuracy);
 
         if (!hasSamples) {
-          accuracyHint.textContent = `Stay within ${accuracyTolerance} units · ${requiredAccuracy}% match verifies.`;
+          accuracyHint.textContent = `Stay within ${accuracyTolerance} units · ${requiredAccuracy}% recent match verifies.`;
         } else if (currentDistance !== null && currentDistance > accuracyTolerance) {
           accuracyHint.textContent = `Off guide by ${Math.round(currentDistance)} units · steer back to the cyan line.`;
         } else {
-          accuracyHint.textContent = `${accuracy}% within corridor · ${requiredAccuracy}% required to verify.`;
+          accuracyHint.textContent = `Recent trace: ${accuracy}% within corridor · ${requiredAccuracy}% required to verify.`;
         }
       }
 
@@ -212,8 +215,14 @@
             y: start.y + (end.y - start.y) * progress
           };
           endDistance = nearestBlueprintDistance(point);
+          const withinBlueprint = endDistance <= accuracyTolerance;
+          accuracyWindow.push(withinBlueprint);
           accuracySamples++;
-          if (endDistance <= accuracyTolerance) accurateSamples++;
+          if (withinBlueprint) accurateSamples++;
+          if (accuracyWindow.length > accuracyWindowSize) {
+            if (accuracyWindow.shift()) accurateSamples--;
+            accuracySamples--;
+          }
         }
         updateAccuracyDisplay(endDistance);
         return endDistance;
