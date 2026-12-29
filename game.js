@@ -118,6 +118,9 @@
         } else if (level.shape === "figure-eight") {
           x = 78 * Math.sin(angle);
           y = 48 * Math.sin(angle * 2);
+        } else if (level.shape === "complex-eight") {
+          x = 82 * Math.sin(angle) + 22 * Math.sin(angle * 3);
+          y = 58 * Math.sin(angle * 2) + 12 * Math.sin(angle * 4);
         } else {
           const radius = 51 + 19 * Math.cos(angle * 5);
           x = radius * Math.cos(angle);
@@ -605,9 +608,11 @@
       startButton.addEventListener("click", () => {
         gameStarted = true;
         hazardClockStart = performance.now();
+        levelClockStart = hazardClockStart;
         spores.forEach(spore => { spore.wasColliding = false; });
         sporeInvulnerableUntil = 0;
         updateSporeStatus(hazardClockStart);
+        updateEmpStatus(levelClockStart);
         mainMenu.hidden = true;
         gameCard.classList.remove("menu-open");
         stage.inert = false;
