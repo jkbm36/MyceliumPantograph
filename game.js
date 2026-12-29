@@ -7,6 +7,7 @@
       const miniatureCtx = miniature.getContext("2d");
       const scaleRange = document.getElementById("scaleRange");
       const scaleOutput = document.getElementById("scaleOutput");
+      const patternName = document.getElementById("patternName");
       const badge = document.getElementById("levelBadge");
       const statusTitle = document.getElementById("statusTitle");
       const statusText = document.getElementById("statusText");
@@ -92,6 +93,8 @@
       function startLevel(index, preservePan) {
         levelIndex = index % levels.length;
         level = levels[levelIndex];
+        patternName.textContent = `${level.name} · wall blueprint`;
+        miniature.setAttribute("aria-label", `Miniature blueprint of the ${level.name} wall target with traced checkpoint progress.`);
         driver = driverPositionForTracer(patternPoint(0));
         interactionMode = null;
         if (!preservePan) {
@@ -669,61 +672,87 @@
           miniatureCtx.stroke();
         }
 
-        const miniaturePoint = point => ({
-          x: width - 15 + (point.x - pivot.x) * .18,
-          y: height / 2 + (point.y - pivot.y) * .18
-        });
-        const origin = miniaturePoint(pivot);
-        const miniatureDriver = miniaturePoint(driver);
-        const miniatureTracer = miniaturePoint(tracerPosition());
-
+        const smallPivot = { x: 65, y: height / 2 };
+        const mechanismScale = .075;
+        const miniatureDriver = {
+          x: smallPivot.x + (driver.x - pivot.x) * mechanismScale,
+          y: smallPivot.y + (driver.y - pivot.y) * mechanismScale
+        };
+        const tracer = tracerPosition();
+        const miniatureTracer = {
+          x: smallPivot.x + (tracer.x - pivot.x) * mechanismScale,
+          y: smallPivot.y + (tracer.y - pivot.y) * mechanismScale
+        };
+        miniatureCtx.lineCap = "round";
+        miniatureCtx.lineWidth = 2;
+        miniatureCtx.strokeStyle = "rgba(169, 214, 129, .9)";
         miniatureCtx.beginPath();
-        for (let i = 0; i <= 80; i++) {
-          const point = miniaturePoint(patternPoint(i / 80));
+        miniatureCtx.moveTo(smallPivot.x, smallPivot.y);
+        miniatureCtx.lineTo(miniatureDriver.x, miniatureDriver.y);
+        miniatureCtx.stroke();
+        miniatureCtx.strokeStyle = "rgba(244, 201, 107, .9)";
+        miniatureCtx.beginPath();
+        miniatureCtx.moveTo(smallPivot.x, smallPivot.y);
+        miniatureCtx.lineTo(miniatureTracer.x, miniatureTracer.y);
+        miniatureCtx.stroke();
+        miniatureCtx.beginPath();
+        miniatureCtx.arc(smallPivot.x, smallPivot.y, 3, 0, Math.PI * 2);
+        miniatureCtx.fillStyle = "#91bc83";
+        miniatureCtx.fill();
+        for (const joint of [
+          { point: miniatureDriver, color: "#b8e889" },
+          { point: miniatureTracer, color: "#f4c96b" }
+        ]) {
+          miniatureCtx.beginPath();
+          miniatureCtx.arc(joint.point.x, joint.point.y, 3, 0, Math.PI * 2);
+          miniatureCtx.fillStyle = joint.color;
+          miniatureCtx.fill();
+        }
+
+        miniatureCtx.strokeStyle = "rgba(169, 214, 129, .2)";
+        miniatureCtx.beginPath();
+        miniatureCtx.moveTo(76, 8);
+        miniatureCtx.lineTo(76, height - 8);
+        miniatureCtx.stroke();
+
+        const blueprintCenter = { x: 128, y: height / 2 };
+        const blueprintScale = .43;
+        const blueprintPoint = point => ({
+          x: blueprintCenter.x + (point.x - patternCenter.x) * blueprintScale,
+          y: blueprintCenter.y + (point.y - patternCenter.y) * blueprintScale
+        });
+        miniatureCtx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const point = blueprintPoint(patternPoint(i / 100));
           if (i === 0) miniatureCtx.moveTo(point.x, point.y);
           else miniatureCtx.lineTo(point.x, point.y);
         }
         miniatureCtx.closePath();
-        miniatureCtx.strokeStyle = "rgba(244, 201, 107, .3)";
+        miniatureCtx.strokeStyle = "rgba(115, 214, 204, .78)";
+        miniatureCtx.lineWidth = 1.5;
         miniatureCtx.setLineDash([2, 3]);
         miniatureCtx.stroke();
         miniatureCtx.setLineDash([]);
 
         if (tracePoints.length > 1) {
           miniatureCtx.beginPath();
-          const first = miniaturePoint(tracePoints[0]);
+          const first = blueprintPoint(tracePoints[0]);
           miniatureCtx.moveTo(first.x, first.y);
           for (let i = 1; i < tracePoints.length; i++) {
-            const point = miniaturePoint(tracePoints[i]);
+            const point = blueprintPoint(tracePoints[i]);
             miniatureCtx.lineTo(point.x, point.y);
           }
-          miniatureCtx.strokeStyle = "rgba(169, 214, 129, .95)";
+          miniatureCtx.strokeStyle = "rgba(169, 214, 129, .96)";
           miniatureCtx.lineWidth = 2;
           miniatureCtx.lineCap = "round";
           miniatureCtx.stroke();
         }
 
-        miniatureCtx.lineCap = "round";
-        miniatureCtx.lineWidth = 2;
-        miniatureCtx.strokeStyle = "rgba(169, 214, 129, .86)";
-        miniatureCtx.beginPath();
-        miniatureCtx.moveTo(origin.x, origin.y);
-        miniatureCtx.lineTo(miniatureDriver.x, miniatureDriver.y);
-        miniatureCtx.stroke();
-        miniatureCtx.strokeStyle = "rgba(244, 201, 107, .9)";
-        miniatureCtx.beginPath();
-        miniatureCtx.moveTo(origin.x, origin.y);
-        miniatureCtx.lineTo(miniatureTracer.x, miniatureTracer.y);
-        miniatureCtx.stroke();
-
-        for (const joint of [
-          { point: origin, radius: 3.5, color: "#91bc83" },
-          { point: miniatureDriver, radius: 3.5, color: "#b8e889" },
-          { point: miniatureTracer, radius: 3.2, color: "#f4c96b" }
-        ]) {
+        for (let i = 0; i < checkpointCount; i++) {
+          const point = blueprintPoint(patternPoint(i / checkpointCount));
           miniatureCtx.beginPath();
-          miniatureCtx.arc(joint.point.x, joint.point.y, joint.radius, 0, Math.PI * 2);
-          miniatureCtx.fillStyle = joint.color;
+          miniatureCtx.arc(point.x, point.y, i < reachedCheckpoints ? 2 : i === reachedCheckpoints ? 2.8 : 1.2, 0, Math.PI * 2);
+          miniatureCtx.fillStyle = i < reachedCheckpoints ? "#a9d681" : i === reachedCheckpoints ? "#ffe39b" : "rgba(115, 214, 204, .65)";
           miniatureCtx.fill();
         }
       }

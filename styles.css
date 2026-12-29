@@ -259,6 +259,16 @@
       cursor: pointer;
     }
     .scale-copy > span { display: block; color: rgba(167, 179, 165, .78); font-size: .62rem; line-height: 1.25; }
+    .blueprint-name {
+      display: block;
+      margin-top: 3px;
+      overflow: hidden;
+      color: rgba(244, 201, 107, .88);
+      font-size: .59rem;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .scale-miniature {
       display: block;
       width: 100%;
@@ -341,6 +351,7 @@
       }
       .scale-heading label { font-size: .66rem; }
       .scale-copy > span { font-size: .58rem; }
+      .blueprint-name { font-size: .55rem; }
       .actions { grid-column: 2; grid-row: 1; gap: 6px; }
       button { min-height: 38px; padding: 0 10px; font-size: .75rem; }
       .footnote { flex-direction: column; gap: 4px; }
