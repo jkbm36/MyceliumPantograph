@@ -155,6 +155,7 @@
       function traceSegment(start, end) {
         if (Math.hypot(end.x - start.x, end.y - start.y) < .5) return;
         tracePoints.push(end);
+        emitTrail(end);
         if (tracePoints.length > 2400) tracePoints.shift();
 
         while (reachedCheckpoints < checkpointCount) {
@@ -292,7 +293,31 @@
         for (let i = 0; i < 32; i++) {
           const angle = Math.random() * Math.PI * 2;
           const speed = 1.2 + Math.random() * 4;
-          particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: .65 + Math.random() * .5 });
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: .65 + Math.random() * .5,
+            color: "#68f2ff",
+            size: 2 + Math.random() * 1.5
+          });
+        }
+      }
+
+      function emitTrail(point) {
+        if (particles.length >= 180) return;
+        for (let i = 0; i < 2 && particles.length < 180; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = .15 + Math.random() * .55;
+          particles.push({
+            x: point.x + (Math.random() - .5) * 4,
+            y: point.y + (Math.random() - .5) * 4,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: .22 + Math.random() * .28,
+            color: "#69efff",
+            size: .8 + Math.random() * 1.5
+          });
         }
       }
 
@@ -548,14 +573,28 @@
         ctx.beginPath();
         ctx.moveTo(tracePoints[0].x, tracePoints[0].y);
         for (let i = 1; i < tracePoints.length; i++) {
-          ctx.lineTo(tracePoints[i].x, tracePoints[i].y);
+          const current = tracePoints[i];
+          const next = tracePoints[i + 1];
+          if (next) {
+            ctx.quadraticCurveTo(current.x, current.y, (current.x + next.x) / 2, (current.y + next.y) / 2);
+          } else {
+            ctx.lineTo(current.x, current.y);
+          }
         }
-        ctx.strokeStyle = "rgba(154, 235, 190, .94)";
-        ctx.lineWidth = 4;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.shadowColor = "#85e0ad";
-        ctx.shadowBlur = 13;
+        ctx.shadowColor = "#21dcf5";
+        ctx.shadowBlur = 22;
+        ctx.strokeStyle = "rgba(62, 227, 247, .48)";
+        ctx.lineWidth = 9;
+        ctx.stroke();
+        ctx.shadowBlur = 11;
+        ctx.strokeStyle = "rgba(89, 237, 250, .96)";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.shadowBlur = 4;
+        ctx.strokeStyle = "rgba(220, 255, 255, .76)";
+        ctx.lineWidth = 1;
         ctx.stroke();
         ctx.restore();
       }
@@ -610,7 +649,7 @@
         };
 
         drawLink(pivot, driver, "rgba(169, 214, 129, .86)", 5);
-        drawLink(pivot, tracer, "rgba(244, 201, 107, .76)", 3);
+        drawLink(pivot, tracer, "rgba(80, 225, 241, .92)", 3.5);
         drawLink(driver, jointA, "rgba(142, 207, 160, .76)", 3);
         drawLink(jointA, tracer, "rgba(142, 207, 160, .76)", 3);
         drawLink(pivot, jointA, "rgba(121, 183, 153, .62)", 2);
@@ -622,7 +661,7 @@
         drawJoint(jointA, 7, "#7fc8a0", "", time);
         drawJoint(jointB, 6, "#7fc8a0", "", time);
         drawJoint(driver, 12, "#b8e889", "DRIVER", time);
-        drawJoint(tracer, 10, "#f4c96b", "TRACER", time);
+        drawJoint(tracer, 10, "#53e9f4", "TRACER", time);
       }
 
       function draw(time) {
@@ -634,12 +673,15 @@
         drawTrace();
         drawPantograph(time);
         for (const p of particles) {
-          ctx.globalAlpha = Math.max(0, p.life);
-          ctx.fillStyle = "#f4c96b";
+          ctx.globalAlpha = Math.min(1, Math.max(0, p.life * 2.5));
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.shadowBlur = 0;
         ctx.restore();
         ctx.globalAlpha = 1;
         ctx.fillStyle = "rgba(237, 242, 217, .55)";
@@ -690,7 +732,7 @@
         miniatureCtx.moveTo(smallPivot.x, smallPivot.y);
         miniatureCtx.lineTo(miniatureDriver.x, miniatureDriver.y);
         miniatureCtx.stroke();
-        miniatureCtx.strokeStyle = "rgba(244, 201, 107, .9)";
+        miniatureCtx.strokeStyle = "rgba(80, 225, 241, .92)";
         miniatureCtx.beginPath();
         miniatureCtx.moveTo(smallPivot.x, smallPivot.y);
         miniatureCtx.lineTo(miniatureTracer.x, miniatureTracer.y);
@@ -701,7 +743,7 @@
         miniatureCtx.fill();
         for (const joint of [
           { point: miniatureDriver, color: "#b8e889" },
-          { point: miniatureTracer, color: "#f4c96b" }
+          { point: miniatureTracer, color: "#53e9f4" }
         ]) {
           miniatureCtx.beginPath();
           miniatureCtx.arc(joint.point.x, joint.point.y, 3, 0, Math.PI * 2);
@@ -742,7 +784,7 @@
             const point = blueprintPoint(tracePoints[i]);
             miniatureCtx.lineTo(point.x, point.y);
           }
-          miniatureCtx.strokeStyle = "rgba(169, 214, 129, .96)";
+          miniatureCtx.strokeStyle = "rgba(75, 222, 243, .98)";
           miniatureCtx.lineWidth = 2;
           miniatureCtx.lineCap = "round";
           miniatureCtx.stroke();

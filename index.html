@@ -20,8 +20,8 @@
 
     <section class="game-card menu-open" id="gameCard" aria-label="Mycelium Pantograph game">
       <div class="stage" inert>
-        <canvas id="game" width="960" height="600" tabindex="0" aria-describedby="controlHelp" aria-label="Hyphae pantograph tracing puzzle. Drag the green driver or golden tracer joint. Use arrow keys to move joints and W A S D to pan the graph."></canvas>
-        <div class="stage-hint">Drag joints to trace · drag open network to pan</div>
+        <canvas id="game" width="960" height="600" tabindex="0" aria-describedby="controlHelp" aria-label="Hyphae pantograph tracing puzzle. Drag the green driver or cyan tracer joint to draw a live trail. Use arrow keys to move joints and W A S D to pan."></canvas>
+        <div class="stage-hint">Drag a joint · watch the live cyan trail grow</div>
       </div>
       <div class="hud" inert>
         <div class="message" aria-live="polite">
@@ -70,7 +70,7 @@
       </div>
     </section>
     <div class="footnote">
-      <span>Drag the linked joints to trace; drag open graph space to pan.</span>
+      <span>The cyan trace follows your moving joint; drag open graph space to pan.</span>
       <span id="controlHelp">Focus the graph: arrows move driver · Shift + arrows move tracer · W A S D pans.</span>
     </div>
   </main>
