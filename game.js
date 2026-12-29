@@ -16,7 +16,7 @@
       const W = 960;
       const H = 600;
       const levels = [
-        { name: "Spore loop", shape: "loop", hint: "Trace the circular loop clockwise." },
+        { name: "Hypha loop", shape: "loop", hint: "Trace the circular loop clockwise." },
         { name: "Twin current", shape: "figure-eight", hint: "Cross the center to connect both lobes." },
         { name: "Bloom lattice", shape: "flower", hint: "Follow each petal around the bloom." }
       ];
@@ -42,7 +42,10 @@
       let levelIndex = 0;
       let level;
       let driver;
-      let draggingHandle = false;
+      let interactionMode = null;
+      let pointerStart = null;
+      let graphOffsetStart = null;
+      const graphOffset = { x: 0, y: 0 };
       let reachedCheckpoints = 0;
       let tracePoints = [];
       let won = false;
@@ -86,7 +89,9 @@
         levelIndex = index % levels.length;
         level = levels[levelIndex];
         driver = driverPositionForTracer(patternPoint(0));
-        draggingHandle = false;
+        interactionMode = null;
+        graphOffset.x = 0;
+        graphOffset.y = 0;
         reachedCheckpoints = 0;
         tracePoints = [patternPoint(0)];
         won = false;
@@ -104,6 +109,28 @@
           x: (event.clientX - bounds.left) * W / bounds.width,
           y: (event.clientY - bounds.top) * H / bounds.height
         };
+      }
+
+      function toGraphWorld(point) {
+        return { x: point.x - graphOffset.x, y: point.y - graphOffset.y };
+      }
+
+      function clampDriver() {
+        driver.x = Math.max(110, Math.min(560, driver.x));
+        driver.y = Math.max(75, Math.min(525, driver.y));
+      }
+
+      function moveJoint(joint, dx, dy) {
+        const previous = tracerPosition();
+        if (joint === "driver") {
+          driver.x += dx;
+          driver.y += dy;
+        } else {
+          const tracer = tracerPosition();
+          driver = driverPositionForTracer({ x: tracer.x + dx, y: tracer.y + dy });
+        }
+        clampDriver();
+        traceSegment(previous, tracerPosition());
       }
 
       function distanceToSegment(point, start, end) {
@@ -129,7 +156,7 @@
 
         if (reachedCheckpoints === checkpointCount) {
           won = true;
-          draggingHandle = false;
+          interactionMode = null;
           canvas.classList.remove("is-dragging");
           const tracer = tracerPosition();
           burst(tracer.x, tracer.y);
@@ -144,33 +171,87 @@
 
       canvas.addEventListener("pointerdown", event => {
         if (!gameStarted || won) return;
-        const pos = toWorld(event);
-        if (Math.hypot(pos.x - driver.x, pos.y - driver.y) > 38) return;
-        draggingHandle = true;
+        const pointerPosition = toWorld(event);
+        const graphPosition = toGraphWorld(pointerPosition);
+        const tracer = tracerPosition();
+        const driverDistance = Math.hypot(graphPosition.x - driver.x, graphPosition.y - driver.y);
+        const tracerDistance = Math.hypot(graphPosition.x - tracer.x, graphPosition.y - tracer.y);
+        if (driverDistance < 38) {
+          interactionMode = "driver";
+          statusTitle.textContent = "Moving driver joint";
+        } else if (tracerDistance < 34) {
+          interactionMode = "tracer";
+          statusTitle.textContent = "Moving tracer joint";
+        } else {
+          interactionMode = "pan";
+          pointerStart = pointerPosition;
+          graphOffsetStart = { x: graphOffset.x, y: graphOffset.y };
+          statusTitle.textContent = "Moving network";
+        }
         canvas.classList.add("is-dragging");
-        statusTitle.textContent = "Tracing the hypha";
         canvas.setPointerCapture(event.pointerId);
       });
 
       canvas.addEventListener("pointermove", event => {
-        if (!draggingHandle) return;
-        const pos = toWorld(event);
+        if (!interactionMode) return;
+        const pointerPosition = toWorld(event);
+        if (interactionMode === "pan") {
+          graphOffset.x = Math.max(-120, Math.min(120, graphOffsetStart.x + pointerPosition.x - pointerStart.x));
+          graphOffset.y = Math.max(-70, Math.min(70, graphOffsetStart.y + pointerPosition.y - pointerStart.y));
+          return;
+        }
         const previous = tracerPosition();
-        driver.x = Math.max(110, Math.min(560, pos.x));
-        driver.y = Math.max(75, Math.min(525, pos.y));
+        const graphPosition = toGraphWorld(pointerPosition);
+        if (interactionMode === "driver") {
+          driver.x = graphPosition.x;
+          driver.y = graphPosition.y;
+        } else {
+          driver = driverPositionForTracer(graphPosition);
+        }
+        clampDriver();
         traceSegment(previous, tracerPosition());
       });
 
-      function stopTracing() {
-        if (!draggingHandle) return;
-        draggingHandle = false;
+      function stopInteraction() {
+        if (!interactionMode) return;
+        const previousMode = interactionMode;
+        interactionMode = null;
         canvas.classList.remove("is-dragging");
-        if (!won) statusTitle.textContent = "Trace paused";
+        if (!won) statusTitle.textContent = previousMode === "pan" ? "Network repositioned" : "Trace paused";
       }
 
-      canvas.addEventListener("pointerup", stopTracing);
-      canvas.addEventListener("pointercancel", stopTracing);
-      canvas.addEventListener("lostpointercapture", stopTracing);
+      canvas.addEventListener("pointerup", stopInteraction);
+      canvas.addEventListener("pointercancel", stopInteraction);
+      canvas.addEventListener("lostpointercapture", stopInteraction);
+      canvas.addEventListener("keydown", event => {
+        if (!gameStarted || won) return;
+        const key = event.key.toLowerCase();
+        const directions = {
+          arrowleft: [-1, 0],
+          arrowright: [1, 0],
+          arrowup: [0, -1],
+          arrowdown: [0, 1]
+        };
+        if (directions[key]) {
+          event.preventDefault();
+          const direction = directions[key];
+          const step = event.altKey ? 12 : 4;
+          const joint = event.shiftKey ? "tracer" : "driver";
+          moveJoint(joint, direction[0] * step, direction[1] * step);
+          if (!won) statusTitle.textContent = `${joint === "driver" ? "Driver" : "Tracer"} joint moved`;
+          return;
+        }
+
+        const panDirections = { a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
+        if (panDirections[key]) {
+          event.preventDefault();
+          const direction = panDirections[key];
+          const step = event.shiftKey ? 20 : 8;
+          graphOffset.x = Math.max(-120, Math.min(120, graphOffset.x + direction[0] * step));
+          graphOffset.y = Math.max(-70, Math.min(70, graphOffset.y + direction[1] * step));
+          statusTitle.textContent = "Network repositioned";
+        }
+      });
 
       resetButton.addEventListener("click", () => startLevel(levelIndex));
       mainMenu.addEventListener("keydown", event => {
@@ -185,7 +266,7 @@
         gameCard.classList.remove("menu-open");
         stage.inert = false;
         hud.inert = false;
-        resetButton.focus();
+        canvas.focus({ preventScroll: true });
       });
       nextButton.addEventListener("click", () => {
         if (won) startLevel(levelIndex + 1);
@@ -472,7 +553,9 @@
       }
 
       function drawJoint(point, radius, color, label, time) {
-        const pulse = label === "DRIVER" && draggingHandle ? 1 + Math.sin(time * .012) * .12 : 1;
+        const selected = (label === "DRIVER" && interactionMode === "driver")
+          || (label === "TRACER" && interactionMode === "tracer");
+        const pulse = selected ? 1 + Math.sin(time * .012) * .12 : 1;
         ctx.save();
         ctx.shadowColor = color;
         ctx.shadowBlur = label === "TRACER" || label === "DRIVER" ? 21 : 12;
@@ -528,6 +611,8 @@
 
       function draw(time) {
         drawBackground(time);
+        ctx.save();
+        ctx.translate(graphOffset.x, graphOffset.y);
         drawHyphaeNetwork(time);
         drawTarget(time);
         drawTrace();
@@ -539,6 +624,7 @@
           ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
         ctx.globalAlpha = 1;
         ctx.fillStyle = "rgba(237, 242, 217, .55)";
         ctx.font = "600 12px system-ui, sans-serif";

@@ -207,6 +207,7 @@
       cursor: grab;
     }
     canvas.is-dragging { cursor: grabbing; }
+    canvas:focus-visible { outline: 2px solid rgba(244, 201, 107, .8); outline-offset: -5px; }
     .stage-hint {
       position: absolute;
       top: 14px;
