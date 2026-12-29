@@ -145,6 +145,8 @@
         if (level && nextLevelIndex !== levelIndex) livesRemaining = 3;
         levelIndex = nextLevelIndex;
         level = levels[levelIndex];
+        checkpointCount = level.checkpoints;
+        if (gameStarted) levelClockStart = performance.now();
         blueprintSegments = [];
         for (let i = 0; i < blueprintSegmentCount; i++) {
           blueprintSegments.push([
@@ -166,6 +168,7 @@
         accuracySamples = 0;
         accurateSamples = 0;
         failedAttempt = false;
+        lastJointPointerPosition = null;
         tutorialMoved = false;
         tutorialAligned = false;
         tutorialAlignmentDistance = null;
@@ -184,6 +187,7 @@
         updateLivesDisplay();
         updateTutorialDisplay(null);
         updateSporeStatus(gameStarted ? performance.now() : hazardClockStart);
+        updateEmpStatus(gameStarted ? performance.now() : levelClockStart);
         nextButton.disabled = true;
       }
 
@@ -242,6 +246,7 @@
       function updateProgressDisplay() {
         progressValue.textContent = `${reachedCheckpoints} / ${checkpointCount}`;
         progressFill.style.width = `${reachedCheckpoints * 100 / checkpointCount}%`;
+        progressTrack.setAttribute("aria-valuemax", checkpointCount);
         progressTrack.setAttribute("aria-valuenow", reachedCheckpoints);
       }
 
@@ -255,6 +260,43 @@
       function isSporeActive(spore, time) {
         const elapsed = Math.max(0, time - hazardClockStart);
         return (elapsed - spore.activeStart + spore.period) % spore.period < spore.activeDuration;
+      }
+
+      function sporePosition(spore, time) {
+        if (levelIndex !== 1) return { x: spore.x, y: spore.y };
+        const elapsed = Math.max(0, time - hazardClockStart);
+        const angle = elapsed * Math.PI * 2 / spore.movePeriod + spore.movePhase;
+        return {
+          x: spore.x + Math.cos(angle) * spore.moveX,
+          y: spore.y + Math.sin(angle) * spore.moveY
+        };
+      }
+
+      function empPhase(time) {
+        if (!gameStarted || levelIndex !== 1) return "quiet";
+        const cycle = Math.max(0, time - levelClockStart) % empPeriod;
+        if (cycle >= empPulseStart && cycle < empPulseStart + empActiveDuration) return "active";
+        if (cycle >= empPulseStart - empWarningDuration && cycle < empPulseStart) return "warning";
+        return "quiet";
+      }
+
+      function updateEmpStatus(time) {
+        const isChapterTwo = levelIndex === 1;
+        empStatus.hidden = !isChapterTwo;
+        if (!isChapterTwo) {
+          currentEmpState = "";
+          return;
+        }
+        const state = empPhase(time);
+        if (state === currentEmpState) return;
+        currentEmpState = state;
+        empStatus.classList.toggle("is-warning", state === "warning");
+        empStatus.classList.toggle("is-active", state === "active");
+        empStatusText.textContent = state === "active"
+          ? "EMP pulse active · controls reversed"
+          : state === "warning"
+            ? "EMP warning · control reversal soon"
+            : "EMP quiet · watch for the warning";
       }
 
       function updateSporeStatus(time) {
@@ -289,9 +331,10 @@
       function checkSporeCollisions(time, start, end) {
         const tracer = tracerPosition();
         for (const spore of spores) {
+          const position = sporePosition(spore, time);
           const distance = start && end
-            ? distanceToSegment(spore, start, end)
-            : Math.hypot(tracer.x - spore.x, tracer.y - spore.y);
+            ? distanceToSegment(position, start, end)
+            : Math.hypot(tracer.x - position.x, tracer.y - position.y);
           const colliding = isSporeActive(spore, time) && distance <= sporeCollisionRadius;
           if (colliding && !spore.wasColliding) {
             spore.wasColliding = true;
@@ -311,7 +354,9 @@
         tutorialGuide.hidden = !tutorialActive;
         stageHint.textContent = tutorialActive
           ? won ? "TUTORIAL CLEAR · Pantograph aligned and blueprint verified." : "TUTORIAL ROOM · Drag DRIVER; avoid the waking spores."
-          : "Drag a joint · avoid glowing spores and follow the cyan trail";
+          : levelIndex === 1
+            ? "CHAPTER 02 · Moving spores and EMP pulses can disrupt tracing."
+            : "Drag a joint · avoid glowing spores and follow the cyan trail";
         if (!tutorialActive) return;
 
         if (tutorialAlignmentDistance !== null && tutorialAlignmentDistance <= accuracyTolerance) {
