@@ -11,6 +11,10 @@
       const badge = document.getElementById("levelBadge");
       const statusTitle = document.getElementById("statusTitle");
       const statusText = document.getElementById("statusText");
+      const accuracyMeter = document.querySelector(".accuracy-meter");
+      const accuracyValue = document.getElementById("accuracyValue");
+      const accuracyFill = document.getElementById("accuracyFill");
+      const accuracyHint = document.getElementById("accuracyHint");
       const resetButton = document.getElementById("resetButton");
       const nextButton = document.getElementById("nextButton");
       const mainMenu = document.getElementById("mainMenu");
@@ -29,6 +33,9 @@
       const patternCenter = { x: 520, y: 300 };
       let pantographScale = .58;
       const checkpointCount = 20;
+      const accuracyTolerance = 16;
+      const requiredAccuracy = 85;
+      const blueprintSegmentCount = 180;
       const networkNodes = [
         [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
         [245, 254], [202, 390], [303, 121], [346, 192], [367, 445], [443, 126],
@@ -53,6 +60,9 @@
       const graphOffset = { x: 0, y: 0 };
       let reachedCheckpoints = 0;
       let tracePoints = [];
+      let blueprintSegments = [];
+      let accuracySamples = 0;
+      let accurateSamples = 0;
       let won = false;
       let gameStarted = false;
       let particles = [];
@@ -93,6 +103,13 @@
       function startLevel(index, preservePan) {
         levelIndex = index % levels.length;
         level = levels[levelIndex];
+        blueprintSegments = [];
+        for (let i = 0; i < blueprintSegmentCount; i++) {
+          blueprintSegments.push([
+            patternPoint(i / blueprintSegmentCount),
+            patternPoint((i + 1) / blueprintSegmentCount)
+          ]);
+        }
         patternName.textContent = `${level.name} · wall blueprint`;
         miniature.setAttribute("aria-label", `Miniature blueprint of the ${level.name} wall target with traced checkpoint progress.`);
         driver = driverPositionForTracer(patternPoint(0));
@@ -103,12 +120,15 @@
         }
         reachedCheckpoints = 0;
         tracePoints = [patternPoint(0)];
+        accuracySamples = 0;
+        accurateSamples = 0;
         won = false;
         particles = [];
         canvas.classList.remove("is-dragging");
         badge.textContent = `Chapter ${String(levelIndex + 1).padStart(2, "0")}`;
         statusTitle.textContent = "Ready to trace";
         statusText.textContent = `0 / ${checkpointCount} nodes · ${level.hint}`;
+        updateAccuracyDisplay(null);
         nextButton.disabled = true;
       }
 
@@ -152,11 +172,59 @@
         return Math.hypot(point.x - (start.x + progress * dx), point.y - (start.y + progress * dy));
       }
 
+      function nearestBlueprintDistance(point) {
+        let nearest = Infinity;
+        for (const segment of blueprintSegments) {
+          nearest = Math.min(nearest, distanceToSegment(point, segment[0], segment[1]));
+        }
+        return nearest;
+      }
+
+      function currentAccuracy() {
+        return accuracySamples === 0 ? 0 : Math.round(accurateSamples * 100 / accuracySamples);
+      }
+
+      function updateAccuracyDisplay(currentDistance) {
+        const hasSamples = accuracySamples > 0;
+        const accuracy = currentAccuracy();
+        accuracyValue.textContent = hasSamples ? `${accuracy}%` : "—";
+        accuracyFill.style.width = `${hasSamples ? accuracy : 0}%`;
+        accuracyMeter.classList.toggle("is-off-guide", currentDistance !== null && currentDistance > accuracyTolerance);
+        accuracyMeter.classList.toggle("is-verified", hasSamples && accuracy >= requiredAccuracy);
+
+        if (!hasSamples) {
+          accuracyHint.textContent = `Stay within ${accuracyTolerance} units · ${requiredAccuracy}% match verifies.`;
+        } else if (currentDistance !== null && currentDistance > accuracyTolerance) {
+          accuracyHint.textContent = `Off guide by ${Math.round(currentDistance)} units · steer back to the cyan line.`;
+        } else {
+          accuracyHint.textContent = `${accuracy}% within corridor · ${requiredAccuracy}% required to verify.`;
+        }
+      }
+
+      function measureAccuracy(start, end) {
+        const distance = Math.hypot(end.x - start.x, end.y - start.y);
+        const steps = Math.max(1, Math.ceil(distance / 5));
+        let endDistance = 0;
+        for (let i = 1; i <= steps; i++) {
+          const progress = i / steps;
+          const point = {
+            x: start.x + (end.x - start.x) * progress,
+            y: start.y + (end.y - start.y) * progress
+          };
+          endDistance = nearestBlueprintDistance(point);
+          accuracySamples++;
+          if (endDistance <= accuracyTolerance) accurateSamples++;
+        }
+        updateAccuracyDisplay(endDistance);
+        return endDistance;
+      }
+
       function traceSegment(start, end) {
         if (Math.hypot(end.x - start.x, end.y - start.y) < .5) return;
         tracePoints.push(end);
         emitTrail(end);
         if (tracePoints.length > 2400) tracePoints.shift();
+        measureAccuracy(start, end);
 
         while (reachedCheckpoints < checkpointCount) {
           const checkpoint = patternPoint(reachedCheckpoints / checkpointCount);
@@ -165,14 +233,21 @@
         }
 
         if (reachedCheckpoints === checkpointCount) {
-          won = true;
-          interactionMode = null;
-          canvas.classList.remove("is-dragging");
-          const tracer = tracerPosition();
-          burst(tracer.x, tracer.y);
-          statusTitle.textContent = "Network complete";
-          statusText.textContent = `${level.name} traced. Continue to grow the next pattern.`;
-          nextButton.disabled = false;
+          const accuracy = currentAccuracy();
+          if (accuracy >= requiredAccuracy) {
+            won = true;
+            interactionMode = null;
+            canvas.classList.remove("is-dragging");
+            const tracer = tracerPosition();
+            burst(tracer.x, tracer.y);
+            statusTitle.textContent = "Blueprint verified";
+            statusText.textContent = `${level.name} traced with ${accuracy}% accuracy.`;
+            accuracyHint.textContent = `${accuracy}% match verified against the blueprint.`;
+            nextButton.disabled = false;
+          } else {
+            statusTitle.textContent = "Refine the blueprint match";
+            statusText.textContent = `All nodes touched · ${accuracy}% accuracy. Trace closer for ${requiredAccuracy}% to verify.`;
+          }
           return;
         }
 
@@ -227,7 +302,11 @@
         const previousMode = interactionMode;
         interactionMode = null;
         canvas.classList.remove("is-dragging");
-        if (!won) statusTitle.textContent = previousMode === "pan" ? "Network repositioned" : "Trace paused";
+        if (!won) {
+          statusTitle.textContent = previousMode === "pan"
+            ? "Network repositioned"
+            : reachedCheckpoints === checkpointCount ? "Refine the blueprint match" : "Trace paused";
+        }
       }
 
       canvas.addEventListener("pointerup", stopInteraction);
@@ -248,7 +327,9 @@
           const step = event.altKey ? 12 : 4;
           const joint = event.shiftKey ? "tracer" : "driver";
           moveJoint(joint, direction[0] * step, direction[1] * step);
-          if (!won) statusTitle.textContent = `${joint === "driver" ? "Driver" : "Tracer"} joint moved`;
+          if (!won && reachedCheckpoints < checkpointCount) {
+            statusTitle.textContent = `${joint === "driver" ? "Driver" : "Tracer"} joint moved`;
+          }
           return;
         }
 
