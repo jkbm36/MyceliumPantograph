@@ -4,7 +4,7 @@
       --muted: #a7b3a5;
       --moss: #a9d681;
       --gold: #f4c96b;
-      --panel: rgba(25, 39, 39, .88);
+      --panel: rgba(22, 33, 34, .94);
     }
 
     * { box-sizing: border-box; }
@@ -16,8 +16,10 @@
       padding: clamp(14px, 3vw, 36px);
       color: var(--ink);
       background:
-        radial-gradient(ellipse at 50% -15%, rgba(86, 128, 83, .23), transparent 55%),
-        #101b20;
+        radial-gradient(ellipse at 12% 48%, rgba(73, 123, 92, .16), transparent 38%),
+        radial-gradient(ellipse at 88% 18%, rgba(110, 75, 120, .15), transparent 34%),
+        radial-gradient(ellipse at 50% -15%, rgba(86, 128, 83, .22), transparent 55%),
+        #0d171c;
       font-family: ui-rounded, "Avenir Next", Avenir, system-ui, sans-serif;
     }
 
@@ -60,15 +62,17 @@
     }
     .game-card {
       overflow: hidden;
-      border: 1px solid rgba(205, 225, 190, .16);
+      border: 1px solid rgba(194, 215, 174, .22);
       border-radius: 20px;
-      background: var(--panel);
-      box-shadow: 0 28px 80px rgba(0, 0, 0, .28);
+      background:
+        linear-gradient(145deg, rgba(42, 60, 49, .24), transparent 42%),
+        var(--panel);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .34), 0 0 44px rgba(96, 142, 92, .08);
     }
     .stage {
       position: relative;
       overflow: hidden;
-      background: #16272a;
+      background: #14262a;
     }
     canvas {
       display: block;
