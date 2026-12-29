@@ -510,6 +510,7 @@
           graphOffsetStart = { x: graphOffset.x, y: graphOffset.y };
           statusTitle.textContent = "Moving network";
         }
+        lastJointPointerPosition = interactionMode === "pan" ? null : graphPosition;
         canvas.classList.add("is-dragging");
         canvas.setPointerCapture(event.pointerId);
       });
@@ -524,11 +525,20 @@
         }
         const previous = tracerPosition();
         const graphPosition = toGraphWorld(pointerPosition);
+        const pointerDelta = {
+          x: graphPosition.x - lastJointPointerPosition.x,
+          y: graphPosition.y - lastJointPointerPosition.y
+        };
+        lastJointPointerPosition = graphPosition;
+        const controlDirection = empPhase(performance.now()) === "active" ? -1 : 1;
         if (interactionMode === "driver") {
-          driver.x = graphPosition.x;
-          driver.y = graphPosition.y;
+          driver.x += pointerDelta.x * controlDirection;
+          driver.y += pointerDelta.y * controlDirection;
         } else {
-          driver = driverPositionForTracer(graphPosition);
+          driver = driverPositionForTracer({
+            x: previous.x + pointerDelta.x * controlDirection,
+            y: previous.y + pointerDelta.y * controlDirection
+          });
         }
         clampDriver();
         traceSegment(previous, tracerPosition());
@@ -538,6 +548,7 @@
         if (!interactionMode) return;
         const previousMode = interactionMode;
         interactionMode = null;
+        lastJointPointerPosition = null;
         canvas.classList.remove("is-dragging");
         if (!won) {
           statusTitle.textContent = previousMode === "pan"
@@ -563,9 +574,12 @@
           const direction = directions[key];
           const step = event.altKey ? 12 : 4;
           const joint = event.shiftKey ? "tracer" : "driver";
-          moveJoint(joint, direction[0] * step, direction[1] * step);
+          const controlDirection = empPhase(performance.now()) === "active" ? -1 : 1;
+          moveJoint(joint, direction[0] * step * controlDirection, direction[1] * step * controlDirection);
           if (!won && reachedCheckpoints < checkpointCount) {
-            statusTitle.textContent = `${joint === "driver" ? "Driver" : "Tracer"} joint moved`;
+            statusTitle.textContent = controlDirection < 0
+              ? "EMP pulse · controls reversed"
+              : `${joint === "driver" ? "Driver" : "Tracer"} joint moved`;
           }
           return;
         }
@@ -892,10 +906,11 @@
       function drawSpores(time) {
         spores.forEach((spore, index) => {
           const active = isSporeActive(spore, time);
+          const position = sporePosition(spore, time);
           const pulse = .9 + (Math.sin(time * .006 + index * 2) + 1) * .05;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(spore.x, spore.y, sporeCollisionRadius, 0, Math.PI * 2);
+          ctx.arc(position.x, position.y, sporeCollisionRadius, 0, Math.PI * 2);
           ctx.fillStyle = active ? "rgba(255, 111, 174, .12)" : "rgba(180, 168, 196, .035)";
           ctx.fill();
           ctx.setLineDash(active ? [] : [3, 5]);
@@ -905,8 +920,8 @@
           ctx.setLineDash([]);
 
           ctx.beginPath();
-          ctx.moveTo(spore.x, spore.y + spore.radius * .55);
-          ctx.lineTo(spore.x, spore.y + spore.radius + 7);
+          ctx.moveTo(position.x, position.y + spore.radius * .55);
+          ctx.lineTo(position.x, position.y + spore.radius + 7);
           ctx.strokeStyle = active ? "rgba(255, 160, 202, .9)" : "rgba(183, 166, 191, .5)";
           ctx.lineWidth = 3;
           ctx.stroke();
@@ -914,7 +929,7 @@
           ctx.shadowColor = active ? "#ff6fae" : "#a28db4";
           ctx.shadowBlur = active ? 22 : 5;
           ctx.beginPath();
-          ctx.arc(spore.x, spore.y, spore.radius * (active ? pulse + .15 : pulse), 0, Math.PI * 2);
+          ctx.arc(position.x, position.y, spore.radius * (active ? pulse + .15 : pulse), 0, Math.PI * 2);
           ctx.fillStyle = active ? "#ff78b5" : "#766c86";
           ctx.fill();
           ctx.shadowBlur = 0;
@@ -922,8 +937,8 @@
             const angle = seed * Math.PI * 2 / 3 + time * .0004;
             ctx.beginPath();
             ctx.arc(
-              spore.x + Math.cos(angle) * (spore.radius + 4),
-              spore.y + Math.sin(angle) * (spore.radius + 4),
+              position.x + Math.cos(angle) * (spore.radius + 4),
+              position.y + Math.sin(angle) * (spore.radius + 4),
               1.8,
               0,
               Math.PI * 2
@@ -934,9 +949,34 @@
           ctx.fillStyle = active ? "rgba(255, 196, 220, .96)" : "rgba(193, 184, 204, .72)";
           ctx.font = "700 8px system-ui, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText(active ? "ACTIVE SPORE" : "DORMANT SPORE", spore.x, spore.y + spore.radius + 19);
+          ctx.fillText(active ? "ACTIVE SPORE" : "DORMANT SPORE", position.x, position.y + spore.radius + 19);
           ctx.restore();
         });
+      }
+
+      function drawEmpPulse(time) {
+        const phase = empPhase(time);
+        if (phase === "quiet") return;
+        const cycle = Math.max(0, time - levelClockStart) % empPeriod;
+        const pulseProgress = phase === "active"
+          ? (cycle - empPulseStart) / empActiveDuration
+          : 0;
+        ctx.save();
+        ctx.fillStyle = phase === "active" ? "rgba(77, 151, 255, .055)" : "rgba(244, 201, 107, .025)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.lineWidth = phase === "active" ? 2 : 1;
+        for (let ring = 0; ring < 3; ring++) {
+          const progress = phase === "active" ? (pulseProgress + ring / 3) % 1 : .45 + ring * .025;
+          const radius = phase === "active" ? 90 + progress * 520 : 210 + ring * 18;
+          const opacity = phase === "active" ? .32 * (1 - progress) : .16;
+          ctx.beginPath();
+          ctx.arc(pivot.x, pivot.y, radius, 0, Math.PI * 2);
+          ctx.strokeStyle = phase === "active"
+            ? `rgba(108, 190, 255, ${opacity})`
+            : `rgba(244, 201, 107, ${opacity})`;
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       function drawTrace() {
@@ -1039,7 +1079,9 @@
       function draw(time) {
         const sporeTime = gameStarted ? time : hazardClockStart;
         updateSporeStatus(sporeTime);
+        updateEmpStatus(gameStarted ? time : levelClockStart);
         drawBackground(time);
+        drawEmpPulse(time);
         ctx.save();
         ctx.translate(graphOffset.x, graphOffset.y);
         drawHyphaeNetwork(time);
