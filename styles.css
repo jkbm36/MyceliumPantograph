@@ -231,7 +231,27 @@
     }
     .message { min-width: 0; }
     .message strong { display: block; font-size: .96rem; font-weight: 700; }
-    .message span { display: block; margin-top: 4px; color: var(--muted); font-size: .82rem; }
+    .message > span { display: block; margin-top: 4px; color: var(--muted); font-size: .82rem; }
+    .progress-meter { margin-top: 8px; }
+    .progress-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .progress-heading span { color: rgba(167, 179, 165, .86); font-size: .66rem; }
+    .progress-heading strong { color: var(--moss); font-size: .72rem; }
+    .progress-track {
+      overflow: hidden;
+      height: 4px;
+      margin-top: 4px;
+      border-radius: 999px;
+      background: rgba(237, 242, 217, .12);
+    }
+    .progress-track > span {
+      display: block;
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #70b987, #b9eb82);
+      box-shadow: 0 0 9px rgba(139, 212, 140, .4);
+      transition: width .14s ease;
+    }
     .accuracy-meter { margin-top: 8px; }
     .accuracy-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .accuracy-heading span { color: rgba(167, 179, 165, .86); font-size: .66rem; }
@@ -257,6 +277,17 @@
     .accuracy-meter.is-off-guide .accuracy-track > span { background: linear-gradient(90deg, #b37b44, #f4c96b); }
     .accuracy-meter.is-verified .accuracy-heading strong { color: var(--moss); }
     .accuracy-meter.is-verified .accuracy-track > span { background: linear-gradient(90deg, #68c995, #b9eb82); }
+    .lives-meter { display: flex; align-items: center; gap: 9px; margin-top: 8px; }
+    .lives-label { color: rgba(167, 179, 165, .86); font-size: .66rem; }
+    .hearts { display: flex; align-items: center; gap: 4px; }
+    .heart {
+      color: #ff8296;
+      font-size: 1.05rem;
+      line-height: 1;
+      text-shadow: 0 0 9px rgba(255, 104, 134, .34);
+      transition: color .18s ease, opacity .18s ease, transform .18s ease;
+    }
+    .heart.is-lost { color: rgba(167, 179, 165, .42); opacity: .5; text-shadow: none; transform: scale(.88); }
     .scale-panel {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 128px;
@@ -366,7 +397,7 @@
       }
       .message { grid-column: 1; grid-row: 1; }
       .message strong { font-size: .86rem; }
-      .message span { max-width: 220px; font-size: .75rem; line-height: 1.4; }
+      .message > span { max-width: 220px; font-size: .75rem; line-height: 1.4; }
       .scale-panel {
         grid-column: 1 / -1;
         grid-row: 2;

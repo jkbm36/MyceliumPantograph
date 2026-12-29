@@ -11,10 +11,15 @@
       const badge = document.getElementById("levelBadge");
       const statusTitle = document.getElementById("statusTitle");
       const statusText = document.getElementById("statusText");
+      const progressValue = document.getElementById("progressValue");
+      const progressFill = document.getElementById("progressFill");
+      const progressTrack = document.getElementById("progressTrack");
       const accuracyMeter = document.querySelector(".accuracy-meter");
       const accuracyValue = document.getElementById("accuracyValue");
       const accuracyFill = document.getElementById("accuracyFill");
+      const accuracyTrack = document.getElementById("accuracyTrack");
       const accuracyHint = document.getElementById("accuracyHint");
+      const livesDisplay = document.getElementById("livesDisplay");
       const resetButton = document.getElementById("resetButton");
       const nextButton = document.getElementById("nextButton");
       const mainMenu = document.getElementById("mainMenu");
@@ -65,6 +70,8 @@
       let accuracyWindow = [];
       let accuracySamples = 0;
       let accurateSamples = 0;
+      let livesRemaining = 3;
+      let failedAttempt = false;
       let won = false;
       let gameStarted = false;
       let particles = [];
@@ -103,7 +110,9 @@
       }
 
       function startLevel(index, preservePan) {
-        levelIndex = index % levels.length;
+        const nextLevelIndex = index % levels.length;
+        if (level && nextLevelIndex !== levelIndex) livesRemaining = 3;
+        levelIndex = nextLevelIndex;
         level = levels[levelIndex];
         blueprintSegments = [];
         for (let i = 0; i < blueprintSegmentCount; i++) {
@@ -125,13 +134,16 @@
         accuracyWindow = [];
         accuracySamples = 0;
         accurateSamples = 0;
+        failedAttempt = false;
         won = false;
         particles = [];
         canvas.classList.remove("is-dragging");
         badge.textContent = `Chapter ${String(levelIndex + 1).padStart(2, "0")}`;
         statusTitle.textContent = "Ready to trace";
         statusText.textContent = `0 / ${checkpointCount} nodes · ${level.hint}`;
+        updateProgressDisplay();
         updateAccuracyDisplay(null);
+        updateLivesDisplay();
         nextButton.disabled = true;
       }
 
@@ -187,11 +199,25 @@
         return accuracySamples === 0 ? 0 : Math.round(accurateSamples * 100 / accuracySamples);
       }
 
+      function updateProgressDisplay() {
+        progressValue.textContent = `${reachedCheckpoints} / ${checkpointCount}`;
+        progressFill.style.width = `${reachedCheckpoints * 100 / checkpointCount}%`;
+        progressTrack.setAttribute("aria-valuenow", reachedCheckpoints);
+      }
+
+      function updateLivesDisplay() {
+        livesDisplay.setAttribute("aria-label", `${livesRemaining} of 3 hearts remaining`);
+        Array.from(livesDisplay.children).forEach((heart, index) => {
+          heart.classList.toggle("is-lost", index >= livesRemaining);
+        });
+      }
+
       function updateAccuracyDisplay(currentDistance) {
         const hasSamples = accuracySamples > 0;
         const accuracy = currentAccuracy();
         accuracyValue.textContent = hasSamples ? `${accuracy}%` : "—";
         accuracyFill.style.width = `${hasSamples ? accuracy : 0}%`;
+        accuracyTrack.setAttribute("aria-valuenow", hasSamples ? accuracy : 0);
         accuracyMeter.classList.toggle("is-off-guide", currentDistance !== null && currentDistance > accuracyTolerance);
         accuracyMeter.classList.toggle("is-verified", hasSamples && accuracy >= requiredAccuracy);
 
@@ -240,6 +266,7 @@
           if (distanceToSegment(checkpoint, start, end) > 19) break;
           reachedCheckpoints++;
         }
+        updateProgressDisplay();
 
         if (reachedCheckpoints === checkpointCount) {
           const accuracy = currentAccuracy();
@@ -254,8 +281,20 @@
             accuracyHint.textContent = `${accuracy}% match verified against the blueprint.`;
             nextButton.disabled = false;
           } else {
-            statusTitle.textContent = "Refine the blueprint match";
-            statusText.textContent = `All nodes touched · ${accuracy}% accuracy. Trace closer for ${requiredAccuracy}% to verify.`;
+            if (!failedAttempt) {
+              failedAttempt = true;
+              livesRemaining--;
+              updateLivesDisplay();
+              statusTitle.textContent = "Blueprint mismatch";
+            }
+            if (livesRemaining === 0) {
+              livesRemaining = 3;
+              startLevel(levelIndex, true);
+              statusTitle.textContent = "Chapter restarted";
+              statusText.textContent = `All hearts spent · ${level.name} reset with three hearts.`;
+              return;
+            }
+            statusText.textContent = `All nodes touched · ${accuracy}% accuracy. One heart spent · ${livesRemaining} ${livesRemaining === 1 ? "heart" : "hearts"} remain. Trace closer or restart to retry.`;
           }
           return;
         }

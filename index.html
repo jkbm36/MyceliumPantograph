@@ -27,13 +27,30 @@
         <div class="message" aria-live="polite">
           <strong id="statusTitle">Trace the network</strong>
           <span id="statusText">Drag the green driver joint along the guide.</span>
+          <div class="progress-meter">
+            <div class="progress-heading">
+              <span>Trace progress</span>
+              <strong id="progressValue">0 / 20</strong>
+            </div>
+            <div class="progress-track" id="progressTrack" role="progressbar" aria-label="Level tracing progress" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0">
+              <span id="progressFill"></span>
+            </div>
+          </div>
           <div class="accuracy-meter" aria-label="Blueprint accuracy">
             <div class="accuracy-heading">
               <span>Blueprint accuracy</span>
               <strong id="accuracyValue">—</strong>
             </div>
-            <div class="accuracy-track" aria-hidden="true"><span id="accuracyFill"></span></div>
+            <div class="accuracy-track" id="accuracyTrack" role="progressbar" aria-label="Recent blueprint accuracy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="accuracyFill"></span></div>
             <div class="accuracy-hint" id="accuracyHint">Trace near the blueprint to measure accuracy.</div>
+          </div>
+          <div class="lives-meter">
+            <span class="lives-label">Lives</span>
+            <div class="hearts" id="livesDisplay" role="img" aria-label="3 of 3 hearts remaining">
+              <span class="heart" aria-hidden="true">♥</span>
+              <span class="heart" aria-hidden="true">♥</span>
+              <span class="heart" aria-hidden="true">♥</span>
+            </div>
           </div>
         </div>
         <div class="scale-panel" aria-label="Pantograph scale and miniature preview">
@@ -71,7 +88,7 @@
               <li><span>01</span><p><strong>Move the joints</strong>Drag the green driver or golden tracer; the arms stay linked.</p></li>
               <li><span>02</span><p><strong>Pan the network</strong>Drag open graph space or use W A S D when focused.</p></li>
               <li><span>03</span><p><strong>Trace checkpoints</strong>Arrow keys move the driver; Shift + arrows move the tracer.</p></li>
-              <li><span>04</span><p><strong>Verify the match</strong>Keep recent trace accuracy at or above 85% to unlock the next pattern.</p></li>
+              <li><span>04</span><p><strong>Protect your three hearts</strong>Reach 85% accuracy to advance; a failed full trace costs one heart.</p></li>
             </ol>
           </div>
         </section>
