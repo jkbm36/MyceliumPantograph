@@ -150,7 +150,7 @@
       }
 
       function traceSegment(start, end) {
-        if (Math.hypot(end.x - start.x, end.y - start.y) < 1.5) return;
+        if (Math.hypot(end.x - start.x, end.y - start.y) < .5) return;
         tracePoints.push(end);
         if (tracePoints.length > 2400) tracePoints.shift();
 
