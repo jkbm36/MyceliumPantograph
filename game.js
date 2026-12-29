@@ -53,9 +53,9 @@
       const blueprintSegmentCount = 180;
       const sporeCollisionRadius = 22;
       const spores = [
-        { x: 520, y: 188, radius: 12, period: 9000, activeDuration: 2200, activeStart: 2500, wasColliding: false },
-        { x: 635, y: 300, radius: 12, period: 9000, activeDuration: 2200, activeStart: 5200, wasColliding: false },
-        { x: 520, y: 412, radius: 12, period: 9000, activeDuration: 2200, activeStart: 7900, wasColliding: false }
+        { x: 520, y: 188, radius: 12, period: 9000, activeDuration: 1800, activeStart: 2200, wasColliding: false },
+        { x: 635, y: 300, radius: 12, period: 9000, activeDuration: 1800, activeStart: 4500, wasColliding: false },
+        { x: 520, y: 412, radius: 12, period: 9000, activeDuration: 1800, activeStart: 6800, wasColliding: false }
       ];
       const networkNodes = [
         [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
@@ -312,7 +312,7 @@
         const steps = [
           ["Move the pantograph", "Drag green DRIVER or cyan TRACER; arrows move the driver, Shift + arrows move the tracer."],
           ["Check the alignment", `Keep the cyan tracer within ${accuracyTolerance} units of the gold blueprint.`],
-          ["Trace the challenge", `Reach all ${checkpointCount} nodes at ${requiredAccuracy}% accuracy; avoid active spores to protect your hearts.`]
+          ["Trace the challenge", `Reach all ${checkpointCount} nodes at least ${requiredAccuracy}% accuracy; avoid active spores.`]
         ];
 
         tutorialStepNumber.textContent = won ? "03 / 03" : `${String(step + 1).padStart(2, "0")} / 03`;
