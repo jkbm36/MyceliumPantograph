@@ -309,6 +309,10 @@
       transition: color .18s ease, opacity .18s ease, transform .18s ease;
     }
     .heart.is-lost { color: rgba(167, 179, 165, .42); opacity: .5; text-shadow: none; transform: scale(.88); }
+    .spore-status { display: flex; align-items: center; gap: 7px; margin-top: 6px; color: rgba(167, 179, 165, .82); font-size: .62rem; }
+    .spore-status-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #857f98; }
+    .spore-status.is-active { color: #ff9fca; }
+    .spore-status.is-active .spore-status-dot { background: #ff6fae; box-shadow: 0 0 10px rgba(255, 111, 174, .8); }
     .scale-panel {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 128px;

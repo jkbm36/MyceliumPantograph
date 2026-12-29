@@ -33,6 +33,8 @@
       const tutorialStepText = document.getElementById("tutorialStepText");
       const tutorialStepTrack = document.getElementById("tutorialStepTrack");
       const tutorialAlignmentStatus = document.getElementById("tutorialAlignmentStatus");
+      const sporeStatus = document.getElementById("sporeStatus");
+      const sporeStatusText = document.getElementById("sporeStatusText");
       const hud = document.querySelector(".hud");
       const W = 960;
       const H = 600;
@@ -49,6 +51,12 @@
       const requiredAccuracy = 85;
       const accuracyWindowSize = 120;
       const blueprintSegmentCount = 180;
+      const sporeCollisionRadius = 22;
+      const spores = [
+        { x: 520, y: 188, radius: 12, period: 9000, activeDuration: 2200, activeStart: 2500, wasColliding: false },
+        { x: 635, y: 300, radius: 12, period: 9000, activeDuration: 2200, activeStart: 5200, wasColliding: false },
+        { x: 520, y: 412, radius: 12, period: 9000, activeDuration: 2200, activeStart: 7900, wasColliding: false }
+      ];
       const networkNodes = [
         [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
         [245, 254], [202, 390], [303, 121], [346, 192], [367, 445], [443, 126],
@@ -82,6 +90,10 @@
       let tutorialMoved = false;
       let tutorialAligned = false;
       let tutorialAlignmentDistance = null;
+      let hazardClockStart = 0;
+      let sporeInvulnerableUntil = 0;
+      let damageFlashUntil = 0;
+      let currentSporeState = "";
       let won = false;
       let gameStarted = false;
       let particles = [];
@@ -150,6 +162,10 @@
         tutorialAlignmentDistance = null;
         won = false;
         particles = [];
+        sporeInvulnerableUntil = 0;
+        damageFlashUntil = 0;
+        spores.forEach(spore => { spore.wasColliding = false; });
+        currentSporeState = "";
         canvas.classList.remove("is-dragging");
         badge.textContent = `Chapter ${String(levelIndex + 1).padStart(2, "0")}`;
         statusTitle.textContent = "Ready to trace";
@@ -158,6 +174,7 @@
         updateAccuracyDisplay(null);
         updateLivesDisplay();
         updateTutorialDisplay(null);
+        updateSporeStatus(gameStarted ? performance.now() : hazardClockStart);
         nextButton.disabled = true;
       }
 
@@ -226,13 +243,66 @@
         });
       }
 
+      function isSporeActive(spore, time) {
+        const elapsed = Math.max(0, time - hazardClockStart);
+        return (elapsed - spore.activeStart + spore.period) % spore.period < spore.activeDuration;
+      }
+
+      function updateSporeStatus(time) {
+        const activeCount = spores.filter(spore => isSporeActive(spore, time)).length;
+        const state = activeCount === 0 ? "dormant" : `${activeCount} active`;
+        if (state === currentSporeState) return;
+        currentSporeState = state;
+        sporeStatus.classList.toggle("is-active", activeCount > 0);
+        sporeStatusText.textContent = activeCount === 0
+          ? "Spore field dormant · safe to pass"
+          : `${activeCount} spore${activeCount === 1 ? "" : "s"} active · avoid the pink glow`;
+      }
+
+      function damageFromSpore(time) {
+        sporeInvulnerableUntil = time + 900;
+        damageFlashUntil = time + 420;
+        livesRemaining = Math.max(0, livesRemaining - 1);
+        updateLivesDisplay();
+        if (livesRemaining === 0) {
+          const chapterName = level.name;
+          livesRemaining = 3;
+          startLevel(levelIndex, true);
+          statusTitle.textContent = "Spore impact · chapter restarted";
+          statusText.textContent = `Spore damage spent all hearts. ${chapterName} reset with three hearts.`;
+          return true;
+        }
+        statusTitle.textContent = "Spore collision!";
+        statusText.textContent = `An awakened spore struck the tracer. ${livesRemaining} ${livesRemaining === 1 ? "heart remains" : "hearts remain"}; move clear of the glow.`;
+        return false;
+      }
+
+      function checkSporeCollisions(time, start, end) {
+        const tracer = tracerPosition();
+        for (const spore of spores) {
+          const distance = start && end
+            ? distanceToSegment(spore, start, end)
+            : Math.hypot(tracer.x - spore.x, tracer.y - spore.y);
+          const colliding = isSporeActive(spore, time) && distance <= sporeCollisionRadius;
+          if (colliding && !spore.wasColliding) {
+            spore.wasColliding = true;
+            if (time >= sporeInvulnerableUntil) {
+              return damageFromSpore(time) ? "reset" : "hit";
+            }
+          } else {
+            spore.wasColliding = colliding;
+          }
+        }
+        return null;
+      }
+
       function updateTutorialDisplay(currentDistance) {
         if (currentDistance !== undefined) tutorialAlignmentDistance = currentDistance;
         const tutorialActive = levelIndex === 0;
         tutorialGuide.hidden = !tutorialActive;
         stageHint.textContent = tutorialActive
-          ? won ? "TUTORIAL CLEAR · Pantograph aligned and blueprint verified." : "TUTORIAL ROOM · Drag DRIVER; the cyan TRACER follows."
-          : "Drag a joint · watch the live cyan trail grow";
+          ? won ? "TUTORIAL CLEAR · Pantograph aligned and blueprint verified." : "TUTORIAL ROOM · Drag DRIVER; avoid the waking spores."
+          : "Drag a joint · avoid glowing spores and follow the cyan trail";
         if (!tutorialActive) return;
 
         if (tutorialAlignmentDistance !== null && tutorialAlignmentDistance <= accuracyTolerance) {
@@ -242,7 +312,7 @@
         const steps = [
           ["Move the pantograph", "Drag green DRIVER or cyan TRACER; arrows move the driver, Shift + arrows move the tracer."],
           ["Check the alignment", `Keep the cyan tracer within ${accuracyTolerance} units of the gold blueprint.`],
-          ["Trace the challenge", `Reach all ${checkpointCount} nodes with at least ${requiredAccuracy}% recent accuracy; a failed full trace costs a heart.`]
+          ["Trace the challenge", `Reach all ${checkpointCount} nodes at ${requiredAccuracy}% accuracy; avoid active spores to protect your hearts.`]
         ];
 
         tutorialStepNumber.textContent = won ? "03 / 03" : `${String(step + 1).padStart(2, "0")} / 03`;
@@ -309,6 +379,8 @@
 
       function traceSegment(start, end) {
         if (Math.hypot(end.x - start.x, end.y - start.y) < .5) return;
+        const sporeImpact = checkSporeCollisions(performance.now(), start, end);
+        if (sporeImpact === "reset") return;
         if (levelIndex === 0) tutorialMoved = true;
         tracePoints.push(end);
         emitTrail(end);
@@ -351,10 +423,18 @@
             }
             statusText.textContent = `All nodes touched · ${accuracy}% accuracy. One heart spent · ${livesRemaining} ${livesRemaining === 1 ? "heart" : "hearts"} remain. Trace closer or restart to retry.`;
           }
+          if (sporeImpact === "hit" && !won) {
+            statusTitle.textContent = "Spore collision!";
+            statusText.textContent = `An awakened spore struck the tracer. ${livesRemaining} ${livesRemaining === 1 ? "heart remains" : "hearts remain"}; move clear of the glow.`;
+          }
           return;
         }
 
         statusText.textContent = `${reachedCheckpoints} / ${checkpointCount} nodes · ${level.hint}`;
+        if (sporeImpact === "hit") {
+          statusTitle.textContent = "Spore collision!";
+          statusText.textContent = `An awakened spore struck the tracer. ${livesRemaining} ${livesRemaining === 1 ? "heart remains" : "hearts remain"}; move clear of the glow.`;
+        }
       }
 
       canvas.addEventListener("pointerdown", event => {
@@ -456,6 +536,10 @@
       });
       startButton.addEventListener("click", () => {
         gameStarted = true;
+        hazardClockStart = performance.now();
+        spores.forEach(spore => { spore.wasColliding = false; });
+        sporeInvulnerableUntil = 0;
+        updateSporeStatus(hazardClockStart);
         mainMenu.hidden = true;
         gameCard.classList.remove("menu-open");
         stage.inert = false;
@@ -751,6 +835,56 @@
         ctx.restore();
       }
 
+      function drawSpores(time) {
+        spores.forEach((spore, index) => {
+          const active = isSporeActive(spore, time);
+          const pulse = .9 + (Math.sin(time * .006 + index * 2) + 1) * .05;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(spore.x, spore.y, sporeCollisionRadius, 0, Math.PI * 2);
+          ctx.fillStyle = active ? "rgba(255, 111, 174, .12)" : "rgba(180, 168, 196, .035)";
+          ctx.fill();
+          ctx.setLineDash(active ? [] : [3, 5]);
+          ctx.strokeStyle = active ? "rgba(255, 139, 191, .78)" : "rgba(180, 168, 196, .38)";
+          ctx.lineWidth = active ? 1.5 : 1;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.moveTo(spore.x, spore.y + spore.radius * .55);
+          ctx.lineTo(spore.x, spore.y + spore.radius + 7);
+          ctx.strokeStyle = active ? "rgba(255, 160, 202, .9)" : "rgba(183, 166, 191, .5)";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.shadowColor = active ? "#ff6fae" : "#a28db4";
+          ctx.shadowBlur = active ? 22 : 5;
+          ctx.beginPath();
+          ctx.arc(spore.x, spore.y, spore.radius * (active ? pulse + .15 : pulse), 0, Math.PI * 2);
+          ctx.fillStyle = active ? "#ff78b5" : "#766c86";
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          for (let seed = 0; seed < 3; seed++) {
+            const angle = seed * Math.PI * 2 / 3 + time * .0004;
+            ctx.beginPath();
+            ctx.arc(
+              spore.x + Math.cos(angle) * (spore.radius + 4),
+              spore.y + Math.sin(angle) * (spore.radius + 4),
+              1.8,
+              0,
+              Math.PI * 2
+            );
+            ctx.fillStyle = active ? "rgba(255, 205, 223, .95)" : "rgba(191, 176, 204, .64)";
+            ctx.fill();
+          }
+          ctx.fillStyle = active ? "rgba(255, 196, 220, .96)" : "rgba(193, 184, 204, .72)";
+          ctx.font = "700 8px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(active ? "ACTIVE SPORE" : "DORMANT SPORE", spore.x, spore.y + spore.radius + 19);
+          ctx.restore();
+        });
+      }
+
       function drawTrace() {
         if (tracePoints.length < 2) return;
         ctx.save();
@@ -849,10 +983,13 @@
       }
 
       function draw(time) {
+        const sporeTime = gameStarted ? time : hazardClockStart;
+        updateSporeStatus(sporeTime);
         drawBackground(time);
         ctx.save();
         ctx.translate(graphOffset.x, graphOffset.y);
         drawHyphaeNetwork(time);
+        drawSpores(sporeTime);
         drawTarget(time);
         drawTrace();
         drawPantograph(time);
@@ -868,6 +1005,11 @@
         ctx.shadowBlur = 0;
         ctx.restore();
         ctx.globalAlpha = 1;
+        if (time < damageFlashUntil) {
+          const fade = (damageFlashUntil - time) / 420;
+          ctx.fillStyle = `rgba(255, 83, 135, ${.12 * fade})`;
+          ctx.fillRect(0, 0, W, H);
+        }
         ctx.fillStyle = "rgba(237, 242, 217, .55)";
         ctx.font = "600 12px system-ui, sans-serif";
         ctx.fillText(`PANTOGRAPH · ${pantographScale.toFixed(2)}×`, 24, 574);
@@ -986,7 +1128,10 @@
       function frame(time) {
         const dt = lastTime ? Math.min((time - lastTime) / 1000, .04) : 0;
         lastTime = time;
-        if (gameStarted) update(dt);
+        if (gameStarted) {
+          update(dt);
+          if (!won) checkSporeCollisions(time);
+        }
         draw(time);
         requestAnimationFrame(frame);
       }
