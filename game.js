@@ -35,27 +35,33 @@
       const tutorialAlignmentStatus = document.getElementById("tutorialAlignmentStatus");
       const sporeStatus = document.getElementById("sporeStatus");
       const sporeStatusText = document.getElementById("sporeStatusText");
+      const empStatus = document.getElementById("empStatus");
+      const empStatusText = document.getElementById("empStatusText");
       const hud = document.querySelector(".hud");
       const W = 960;
       const H = 600;
       const levels = [
-        { name: "Pantograph tutorial", shape: "loop", hint: "Move the driver, check alignment, then trace the loop." },
-        { name: "Twin current", shape: "figure-eight", hint: "Cross the center to connect both lobes." },
-        { name: "Bloom lattice", shape: "flower", hint: "Follow each petal around the bloom." }
+        { name: "Pantograph tutorial", shape: "loop", checkpoints: 20, hint: "Move the driver, check alignment, then trace the loop." },
+        { name: "Twin current", shape: "complex-eight", checkpoints: 28, hint: "Cross the woven loops; watch for moving spores and EMP pulses." },
+        { name: "Bloom lattice", shape: "flower", checkpoints: 20, hint: "Follow each petal around the bloom." }
       ];
       const pivot = { x: 820, y: 300 };
       const patternCenter = { x: 520, y: 300 };
       let pantographScale = .58;
-      const checkpointCount = 20;
+      let checkpointCount = 20;
       const accuracyTolerance = 16;
       const requiredAccuracy = 85;
       const accuracyWindowSize = 120;
       const blueprintSegmentCount = 180;
       const sporeCollisionRadius = 22;
+      const empPeriod = 7800;
+      const empPulseStart = 5000;
+      const empWarningDuration = 1000;
+      const empActiveDuration = 1400;
       const spores = [
-        { x: 520, y: 188, radius: 12, period: 9000, activeDuration: 1800, activeStart: 2200, wasColliding: false },
-        { x: 635, y: 300, radius: 12, period: 9000, activeDuration: 1800, activeStart: 4500, wasColliding: false },
-        { x: 520, y: 412, radius: 12, period: 9000, activeDuration: 1800, activeStart: 6800, wasColliding: false }
+        { x: 520, y: 188, radius: 12, period: 9000, activeDuration: 1800, activeStart: 2200, moveX: 20, moveY: 28, movePeriod: 3900, movePhase: 0, wasColliding: false },
+        { x: 635, y: 300, radius: 12, period: 9000, activeDuration: 1800, activeStart: 4500, moveX: 22, moveY: 34, movePeriod: 4300, movePhase: 2, wasColliding: false },
+        { x: 520, y: 412, radius: 12, period: 9000, activeDuration: 1800, activeStart: 6800, moveX: 20, moveY: 28, movePeriod: 3700, movePhase: 4, wasColliding: false }
       ];
       const networkNodes = [
         [38, 155], [98, 183], [155, 203], [70, 290], [152, 330], [220, 162],
@@ -76,6 +82,7 @@
       let level;
       let driver;
       let interactionMode = null;
+      let lastJointPointerPosition = null;
       let pointerStart = null;
       let graphOffsetStart = null;
       const graphOffset = { x: 0, y: 0 };
@@ -91,9 +98,11 @@
       let tutorialAligned = false;
       let tutorialAlignmentDistance = null;
       let hazardClockStart = 0;
+      let levelClockStart = 0;
       let sporeInvulnerableUntil = 0;
       let damageFlashUntil = 0;
       let currentSporeState = "";
+      let currentEmpState = "";
       let won = false;
       let gameStarted = false;
       let particles = [];

@@ -313,6 +313,13 @@
     .spore-status-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #857f98; }
     .spore-status.is-active { color: #ff9fca; }
     .spore-status.is-active .spore-status-dot { background: #ff6fae; box-shadow: 0 0 10px rgba(255, 111, 174, .8); }
+    .emp-status { display: flex; align-items: center; gap: 7px; margin-top: 6px; color: rgba(167, 179, 165, .82); font-size: .62rem; }
+    .emp-status[hidden] { display: none; }
+    .emp-status-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: rgba(122, 176, 213, .6); }
+    .emp-status.is-warning { color: var(--gold); }
+    .emp-status.is-warning .emp-status-dot { background: var(--gold); box-shadow: 0 0 9px rgba(244, 201, 107, .55); }
+    .emp-status.is-active { color: #91d4ff; }
+    .emp-status.is-active .emp-status-dot { background: #65bfff; box-shadow: 0 0 11px rgba(101, 191, 255, .9); }
     .scale-panel {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 128px;
