@@ -86,9 +86,25 @@
           <canvas id="miniature" class="scale-miniature" width="180" height="88" aria-label="Miniature blueprint of the current wall target with traced checkpoint progress."></canvas>
         </div>
         <div class="actions">
-          <button id="resetButton" type="button" aria-label="Restart current chapter">Restart</button>
+          <button id="resetButton" type="button" aria-label="Restart current chapter instantly" title="Restart chapter (R)">Restart</button>
+          <button id="pauseButton" type="button" aria-label="Pause game" title="Pause or resume (P or Escape)">Pause</button>
+          <button id="soundButton" type="button" aria-label="Sound on" aria-pressed="true">Sound: On</button>
           <button id="nextButton" class="primary" type="button" disabled>Next level</button>
         </div>
+      </div>
+      <div class="state-screen" id="stateScreen" hidden>
+        <section class="state-panel" role="dialog" aria-modal="true" aria-labelledby="stateTitle" aria-describedby="stateText">
+          <div class="state-emblem" id="stateEmblem" aria-hidden="true">✦</div>
+          <p class="state-kicker" id="stateKicker">GROVE PAUSED</p>
+          <h2 id="stateTitle">The grove can wait</h2>
+          <p class="state-copy" id="stateText">Your trace, spores, and EMP cycle are paused.</p>
+          <div class="state-actions">
+            <button id="statePrimary" class="primary" type="button">Resume</button>
+            <button id="stateSecondary" type="button">Restart chapter</button>
+            <button id="stateTertiary" type="button">Return to field guide</button>
+          </div>
+          <p class="state-hint" id="stateHint">Press P or Escape to resume.</p>
+        </section>
       </div>
       <div class="menu-screen" id="mainMenu">
         <section class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
@@ -116,7 +132,7 @@
     </section>
     <div class="footnote">
       <span>The cyan trace follows your moving joint; drag open graph space to pan.</span>
-      <span id="controlHelp">Focus the graph: arrows move driver · Shift + arrows move tracer · W A S D pans.</span>
+      <span id="controlHelp">Arrows move driver · Shift + arrows move tracer · W A S D pan · P pause · R restart.</span>
     </div>
   </main>
   <script src="game.js" defer></script>
