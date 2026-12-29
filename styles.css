@@ -61,6 +61,7 @@
       text-transform: uppercase;
     }
     .game-card {
+      position: relative;
       overflow: hidden;
       border: 1px solid rgba(194, 215, 174, .22);
       border-radius: 20px;
@@ -68,6 +69,129 @@
         linear-gradient(145deg, rgba(42, 60, 49, .24), transparent 42%),
         var(--panel);
       box-shadow: 0 28px 80px rgba(0, 0, 0, .34), 0 0 44px rgba(96, 142, 92, .08);
+    }
+    .menu-screen {
+      position: absolute;
+      z-index: 3;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding: clamp(14px, 3vw, 32px);
+      background:
+        radial-gradient(ellipse at 18% 82%, rgba(86, 154, 119, .12), transparent 44%),
+        rgba(7, 15, 19, .72);
+      backdrop-filter: blur(5px);
+    }
+    .menu-screen[hidden] { display: none; }
+    .menu-panel {
+      display: grid;
+      grid-template-columns: .9fr 1.1fr;
+      gap: clamp(24px, 4vw, 44px);
+      width: min(790px, 100%);
+      padding: clamp(24px, 4vw, 40px);
+      border: 1px solid rgba(205, 225, 190, .22);
+      border-radius: 20px;
+      background:
+        radial-gradient(ellipse at 0% 0%, rgba(142, 198, 129, .1), transparent 50%),
+        linear-gradient(145deg, rgba(30, 45, 43, .98), rgba(17, 27, 31, .98));
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .42), 0 0 48px rgba(104, 170, 119, .1);
+    }
+    .menu-kicker, .guide-kicker {
+      margin: 0 0 14px;
+      color: var(--moss);
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+    .kicker-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin: 0 7px 1px 0;
+      border-radius: 50%;
+      background: var(--moss);
+      box-shadow: 0 0 12px rgba(169, 214, 129, .8);
+    }
+    .menu-lead h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2rem, 4vw, 2.8rem);
+      font-weight: 500;
+      letter-spacing: -.045em;
+      line-height: 1.02;
+    }
+    .menu-intro {
+      max-width: 310px;
+      margin: 14px 0 24px;
+      color: var(--muted);
+      font-size: .91rem;
+      line-height: 1.6;
+    }
+    .start-button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(100%, 270px);
+      min-height: 50px;
+      padding: 0 17px;
+      font-size: .88rem;
+    }
+    .start-arrow { font-size: 1.2rem; transition: transform .16s ease; }
+    .start-button:hover .start-arrow { transform: translateX(3px); }
+    .menu-meta {
+      margin: 13px 0 0;
+      color: rgba(167, 179, 165, .76);
+      font-size: .72rem;
+      letter-spacing: .04em;
+    }
+    .menu-meta span { margin: 0 5px; color: var(--moss); }
+    .menu-guide {
+      padding-left: clamp(20px, 3vw, 34px);
+      border-left: 1px solid rgba(205, 225, 190, .15);
+    }
+    .guide-kicker { margin-bottom: 7px; color: var(--gold); }
+    .menu-guide h3 {
+      margin: 0 0 18px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.35rem;
+      font-weight: 500;
+    }
+    .guide-list {
+      display: grid;
+      gap: 14px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .guide-list li {
+      display: grid;
+      grid-template-columns: 29px 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+    .guide-list li > span {
+      display: grid;
+      width: 26px;
+      height: 26px;
+      place-items: center;
+      border: 1px solid rgba(169, 214, 129, .25);
+      border-radius: 50%;
+      color: var(--moss);
+      font-size: .63rem;
+      font-weight: 800;
+    }
+    .guide-list p {
+      margin: 0;
+      color: var(--muted);
+      font-size: .76rem;
+      line-height: 1.45;
+    }
+    .guide-list strong {
+      display: block;
+      margin-bottom: 2px;
+      color: var(--ink);
+      font-size: .8rem;
     }
     .stage {
       position: relative;
@@ -138,6 +262,27 @@
       header { align-items: flex-start; }
       .level-badge { margin-top: 6px; padding: 8px 10px; font-size: .68rem; }
       .subtitle { max-width: 245px; font-size: .82rem; }
+      .game-card.menu-open { min-height: 480px; }
+      .menu-screen { align-items: start; padding: 10px; }
+      .menu-panel {
+        grid-template-columns: 1fr;
+        gap: 16px;
+        margin: auto 0;
+        padding: 20px;
+        border-radius: 16px;
+      }
+      .menu-kicker { margin-bottom: 8px; font-size: .6rem; }
+      .menu-lead h2 { font-size: 2rem; }
+      .menu-intro { margin: 8px 0 14px; font-size: .8rem; }
+      .start-button { min-height: 43px; }
+      .menu-meta { margin-top: 8px; }
+      .menu-guide { padding: 15px 0 0; border-top: 1px solid rgba(205, 225, 190, .15); border-left: 0; }
+      .menu-guide h3 { margin-bottom: 12px; font-size: 1.15rem; }
+      .guide-list { grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+      .guide-list li { grid-template-columns: 24px 1fr; gap: 7px; }
+      .guide-list li > span { width: 22px; height: 22px; font-size: .58rem; }
+      .guide-list p { font-size: .68rem; }
+      .guide-list strong { font-size: .72rem; }
       .hud { align-items: flex-start; padding: 13px 12px; }
       .message strong { font-size: .86rem; }
       .message span { max-width: 220px; font-size: .75rem; line-height: 1.4; }

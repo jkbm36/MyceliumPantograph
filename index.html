@@ -18,20 +18,43 @@
       <div class="level-badge" id="levelBadge">Chapter 01</div>
     </header>
 
-    <section class="game-card" aria-label="Mycelium Pantograph game">
-      <div class="stage">
+    <section class="game-card menu-open" id="gameCard" aria-label="Mycelium Pantograph game">
+      <div class="stage" inert>
         <canvas id="game" width="960" height="600" aria-label="Subterranean fungal grove physics puzzle. Drag the glowing spore backward and release it toward the golden bloom."></canvas>
         <div class="stage-hint">Drag the spore back, then let go</div>
       </div>
-      <div class="hud">
+      <div class="hud" inert>
         <div class="message" aria-live="polite">
           <strong id="statusTitle">Find the bloom</strong>
           <span id="statusText">Use the mycelium sling to send the spore to the glowing target.</span>
         </div>
         <div class="actions">
-          <button id="resetButton" type="button">Reset</button>
+          <button id="resetButton" type="button" aria-label="Restart current chapter">Restart</button>
           <button id="nextButton" class="primary" type="button" disabled>Next level</button>
         </div>
+      </div>
+      <div class="menu-screen" id="mainMenu">
+        <section class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+          <div class="menu-lead">
+            <p class="menu-kicker"><span class="kicker-dot"></span> FIELD GUIDE · CHAPTER 01</p>
+            <h2 id="menuTitle">Awaken the grove</h2>
+            <p class="menu-intro">A quiet world is waiting beneath the roots. Send a little life toward the light.</p>
+            <button id="startButton" class="primary start-button" type="button">
+              <span>Start exploring</span><span class="start-arrow" aria-hidden="true">→</span>
+            </button>
+            <p class="menu-meta">3 chapters <span aria-hidden="true">·</span> Mouse or touch</p>
+          </div>
+          <div class="menu-guide">
+            <p class="guide-kicker">HOW TO PLAY</p>
+            <h3>Rules of the grove</h3>
+            <ol class="guide-list">
+              <li><span>01</span><p><strong>Pull back</strong>Drag the glowing spore away from its anchor to aim.</p></li>
+              <li><span>02</span><p><strong>Let go</strong>Release to launch. A longer pull sends it farther.</p></li>
+              <li><span>03</span><p><strong>Find the bloom</strong>Guide the spore into the golden target; avoid the shelves.</p></li>
+              <li><span>04</span><p><strong>Try again</strong>Use Restart to reset the chapter and change your shot.</p></li>
+            </ol>
+          </div>
+        </section>
       </div>
     </section>
     <div class="footnote">

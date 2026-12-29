@@ -8,6 +8,11 @@
       const statusText = document.getElementById("statusText");
       const resetButton = document.getElementById("resetButton");
       const nextButton = document.getElementById("nextButton");
+      const mainMenu = document.getElementById("mainMenu");
+      const startButton = document.getElementById("startButton");
+      const gameCard = document.getElementById("gameCard");
+      const stage = document.querySelector(".stage");
+      const hud = document.querySelector(".hud");
       const W = 960;
       const H = 600;
       const levels = [
@@ -54,6 +59,7 @@
       let shots = 0;
       let won = false;
       let lost = false;
+      let gameStarted = false;
       let particles = [];
       let lastTime = 0;
 
@@ -82,7 +88,7 @@
       }
 
       canvas.addEventListener("pointerdown", event => {
-        if (spore.moving || won || lost) return;
+        if (!gameStarted || spore.moving || won || lost) return;
         const pos = toWorld(event);
         const dx = pos.x - spore.x;
         const dy = pos.y - spore.y;
@@ -122,13 +128,27 @@
         spore.vy = dy * power;
         spore.moving = true;
         statusTitle.textContent = "Spore in flight";
-        statusText.textContent = "Watch the arc. Reset to try a different pull.";
+        statusText.textContent = "Watch the arc. Restart to try a different pull.";
       }
 
       canvas.addEventListener("pointerup", launch);
       canvas.addEventListener("pointercancel", launch);
 
       resetButton.addEventListener("click", () => startLevel(levelIndex));
+      mainMenu.addEventListener("keydown", event => {
+        if (event.key === "Tab") {
+          event.preventDefault();
+          startButton.focus();
+        }
+      });
+      startButton.addEventListener("click", () => {
+        gameStarted = true;
+        mainMenu.hidden = true;
+        gameCard.classList.remove("menu-open");
+        stage.inert = false;
+        hud.inert = false;
+        resetButton.focus();
+      });
       nextButton.addEventListener("click", () => {
         if (won) startLevel(levelIndex + 1);
       });
@@ -186,7 +206,7 @@
               lost = true;
               spore.moving = false;
               statusTitle.textContent = "The spore drifted away";
-              statusText.textContent = "Reset and tune your pull to find a better path.";
+              statusText.textContent = "Restart and tune your pull to find a better path.";
               break;
             }
           }
@@ -486,11 +506,12 @@
       function frame(time) {
         const dt = lastTime ? Math.min((time - lastTime) / 1000, .04) : 0;
         lastTime = time;
-        update(dt);
+        if (gameStarted) update(dt);
         draw(time);
         requestAnimationFrame(frame);
       }
 
       startLevel(0);
+      startButton.focus({ preventScroll: true });
       requestAnimationFrame(frame);
     })();
