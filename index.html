@@ -21,12 +21,24 @@
     <section class="game-card menu-open" id="gameCard" aria-label="Mycelium Pantograph game">
       <div class="stage" inert>
         <canvas id="game" width="960" height="600" tabindex="0" aria-describedby="controlHelp" aria-label="Hyphae pantograph tracing puzzle. Drag the green driver or cyan tracer joint to draw a live trail. Use arrow keys to move joints and W A S D to pan."></canvas>
-        <div class="stage-hint">Drag a joint · watch the live cyan trail grow</div>
+        <div class="stage-hint" id="stageHint">Drag a joint · watch the live cyan trail grow</div>
       </div>
       <div class="hud" inert>
         <div class="message" aria-live="polite">
           <strong id="statusTitle">Trace the network</strong>
           <span id="statusText">Drag the green driver joint along the guide.</span>
+          <div class="tutorial-guide" id="tutorialGuide" hidden>
+            <div class="tutorial-topline">
+              <span>Tutorial room</span>
+              <span id="tutorialStepNumber">01 / 03</span>
+            </div>
+            <strong id="tutorialStepTitle">Move the linkage</strong>
+            <p id="tutorialStepText">Drag the green driver or use the arrow keys; the cyan tracer follows.</p>
+            <div class="tutorial-step-track" id="tutorialStepTrack" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="tutorial-alignment" id="tutorialAlignmentStatus">Alignment · move the tracer along the guide</div>
+          </div>
           <div class="progress-meter">
             <div class="progress-heading">
               <span>Trace progress</span>
@@ -75,7 +87,7 @@
           <div class="menu-lead">
             <p class="menu-kicker"><span class="kicker-dot"></span> FIELD GUIDE · CHAPTER 01</p>
             <h2 id="menuTitle">Awaken the grove</h2>
-            <p class="menu-intro">Move the living joints of a fungal pantograph and trace the patterns it reveals.</p>
+            <p class="menu-intro">Learn the pantograph controls in the tutorial room, then trace its glowing patterns.</p>
             <button id="startButton" class="primary start-button" type="button">
               <span>Start exploring</span><span class="start-arrow" aria-hidden="true">→</span>
             </button>

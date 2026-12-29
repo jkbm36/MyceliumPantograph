@@ -232,6 +232,26 @@
     .message { min-width: 0; }
     .message strong { display: block; font-size: .96rem; font-weight: 700; }
     .message > span { display: block; margin-top: 4px; color: var(--muted); font-size: .82rem; }
+    .tutorial-guide {
+      margin-top: 9px;
+      padding: 8px 10px;
+      border: 1px solid rgba(169, 214, 129, .2);
+      border-radius: 10px;
+      background: linear-gradient(110deg, rgba(42, 75, 58, .34), rgba(15, 30, 33, .38));
+    }
+    .tutorial-guide[hidden] { display: none; }
+    .tutorial-topline { display: flex; justify-content: space-between; gap: 8px; }
+    .tutorial-topline span:first-child { color: var(--moss); font-size: .59rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .tutorial-topline span:last-child { color: var(--gold); font-size: .59rem; font-weight: 700; }
+    .tutorial-guide > strong { margin-top: 4px; font-size: .75rem; }
+    .tutorial-guide p { margin: 3px 0 0; color: rgba(209, 220, 200, .82); font-size: .65rem; line-height: 1.4; }
+    .tutorial-step-track { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 7px; }
+    .tutorial-step-track span { height: 3px; border-radius: 99px; background: rgba(237, 242, 217, .14); }
+    .tutorial-step-track span.is-current { background: var(--gold); box-shadow: 0 0 8px rgba(244, 201, 107, .45); }
+    .tutorial-step-track span.is-complete { background: var(--moss); }
+    .tutorial-alignment { margin-top: 5px; color: rgba(167, 179, 165, .82); font-size: .59rem; font-weight: 700; }
+    .tutorial-alignment.is-aligned { color: #8fe3b0; }
+    .tutorial-alignment.is-off-guide { color: var(--gold); }
     .progress-meter { margin-top: 8px; }
     .progress-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .progress-heading span { color: rgba(167, 179, 165, .86); font-size: .66rem; }

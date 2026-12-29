@@ -26,11 +26,18 @@
       const startButton = document.getElementById("startButton");
       const gameCard = document.getElementById("gameCard");
       const stage = document.querySelector(".stage");
+      const stageHint = document.getElementById("stageHint");
+      const tutorialGuide = document.getElementById("tutorialGuide");
+      const tutorialStepNumber = document.getElementById("tutorialStepNumber");
+      const tutorialStepTitle = document.getElementById("tutorialStepTitle");
+      const tutorialStepText = document.getElementById("tutorialStepText");
+      const tutorialStepTrack = document.getElementById("tutorialStepTrack");
+      const tutorialAlignmentStatus = document.getElementById("tutorialAlignmentStatus");
       const hud = document.querySelector(".hud");
       const W = 960;
       const H = 600;
       const levels = [
-        { name: "Hypha loop", shape: "loop", hint: "Trace the circular loop clockwise." },
+        { name: "Pantograph tutorial", shape: "loop", hint: "Move the driver, check alignment, then trace the loop." },
         { name: "Twin current", shape: "figure-eight", hint: "Cross the center to connect both lobes." },
         { name: "Bloom lattice", shape: "flower", hint: "Follow each petal around the bloom." }
       ];
@@ -72,6 +79,9 @@
       let accurateSamples = 0;
       let livesRemaining = 3;
       let failedAttempt = false;
+      let tutorialMoved = false;
+      let tutorialAligned = false;
+      let tutorialAlignmentDistance = null;
       let won = false;
       let gameStarted = false;
       let particles = [];
@@ -135,6 +145,9 @@
         accuracySamples = 0;
         accurateSamples = 0;
         failedAttempt = false;
+        tutorialMoved = false;
+        tutorialAligned = false;
+        tutorialAlignmentDistance = null;
         won = false;
         particles = [];
         canvas.classList.remove("is-dragging");
@@ -144,6 +157,7 @@
         updateProgressDisplay();
         updateAccuracyDisplay(null);
         updateLivesDisplay();
+        updateTutorialDisplay(null);
         nextButton.disabled = true;
       }
 
@@ -212,6 +226,44 @@
         });
       }
 
+      function updateTutorialDisplay(currentDistance) {
+        if (currentDistance !== undefined) tutorialAlignmentDistance = currentDistance;
+        const tutorialActive = levelIndex === 0;
+        tutorialGuide.hidden = !tutorialActive;
+        stageHint.textContent = tutorialActive
+          ? won ? "TUTORIAL CLEAR · Pantograph aligned and blueprint verified." : "TUTORIAL ROOM · Drag DRIVER; the cyan TRACER follows."
+          : "Drag a joint · watch the live cyan trail grow";
+        if (!tutorialActive) return;
+
+        if (tutorialAlignmentDistance !== null && tutorialAlignmentDistance <= accuracyTolerance) {
+          tutorialAligned = true;
+        }
+        const step = won ? 3 : !tutorialMoved ? 0 : !tutorialAligned ? 1 : 2;
+        const steps = [
+          ["Move the pantograph", "Drag green DRIVER or cyan TRACER; arrows move the driver, Shift + arrows move the tracer."],
+          ["Check the alignment", `Keep the cyan tracer within ${accuracyTolerance} units of the gold blueprint.`],
+          ["Trace the challenge", `Reach all ${checkpointCount} nodes with at least ${requiredAccuracy}% recent accuracy; a failed full trace costs a heart.`]
+        ];
+
+        tutorialStepNumber.textContent = won ? "03 / 03" : `${String(step + 1).padStart(2, "0")} / 03`;
+        tutorialStepTitle.textContent = won ? "Tutorial room cleared" : steps[step][0];
+        tutorialStepText.textContent = won
+          ? "Pantograph aligned, all nodes traced, and accuracy verified. Continue to the next chapter."
+          : steps[step][1];
+        Array.from(tutorialStepTrack.children).forEach((bar, index) => {
+          bar.classList.toggle("is-complete", won || index < step);
+          bar.classList.toggle("is-current", !won && index === step);
+        });
+
+        tutorialAlignmentStatus.classList.toggle("is-aligned", tutorialAlignmentDistance !== null && tutorialAlignmentDistance <= accuracyTolerance);
+        tutorialAlignmentStatus.classList.toggle("is-off-guide", tutorialAlignmentDistance !== null && tutorialAlignmentDistance > accuracyTolerance);
+        tutorialAlignmentStatus.textContent = tutorialAlignmentDistance === null
+          ? "Alignment · move the tracer along the guide to check"
+          : tutorialAlignmentDistance <= accuracyTolerance
+            ? "Alignment · on guide"
+            : `Alignment · off guide by ${Math.round(tutorialAlignmentDistance)} units`;
+      }
+
       function updateAccuracyDisplay(currentDistance) {
         const hasSamples = accuracySamples > 0;
         const accuracy = currentAccuracy();
@@ -251,11 +303,13 @@
           }
         }
         updateAccuracyDisplay(endDistance);
+        updateTutorialDisplay(endDistance);
         return endDistance;
       }
 
       function traceSegment(start, end) {
         if (Math.hypot(end.x - start.x, end.y - start.y) < .5) return;
+        if (levelIndex === 0) tutorialMoved = true;
         tracePoints.push(end);
         emitTrail(end);
         if (tracePoints.length > 2400) tracePoints.shift();
@@ -279,6 +333,7 @@
             statusTitle.textContent = "Blueprint verified";
             statusText.textContent = `${level.name} traced with ${accuracy}% accuracy.`;
             accuracyHint.textContent = `${accuracy}% match verified against the blueprint.`;
+            updateTutorialDisplay();
             nextButton.disabled = false;
           } else {
             if (!failedAttempt) {
