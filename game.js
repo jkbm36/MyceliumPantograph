@@ -296,9 +296,9 @@
         empStatus.classList.toggle("is-warning", state === "warning");
         empStatus.classList.toggle("is-active", state === "active");
         empStatusText.textContent = state === "active"
-          ? "EMP pulse active · controls reversed"
+          ? "EMP pulse active · joint controls reversed"
           : state === "warning"
-            ? "EMP warning · control reversal soon"
+            ? "EMP warning · joint reversal soon"
             : "EMP quiet · watch for the warning";
       }
 
@@ -581,7 +581,7 @@
           moveJoint(joint, direction[0] * step * controlDirection, direction[1] * step * controlDirection);
           if (!won && reachedCheckpoints < checkpointCount) {
             statusTitle.textContent = controlDirection < 0
-              ? "EMP pulse · controls reversed"
+              ? "EMP pulse · joint controls reversed"
               : `${joint === "driver" ? "Driver" : "Tracer"} joint moved`;
           }
           return;
