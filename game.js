@@ -600,12 +600,11 @@
         damageFlashUntil = time + 420;
         livesRemaining = Math.max(0, livesRemaining - 1);
         updateLivesDisplay();
+        playCollisionSound();
         if (livesRemaining === 0) {
-          const chapterName = level.name;
-          livesRemaining = 3;
-          startLevel(levelIndex, true);
-          statusTitle.textContent = "Spore impact · chapter restarted";
-          statusText.textContent = `Spore damage spent all hearts. ${chapterName} reset with three hearts.`;
+          statusTitle.textContent = "Game over";
+          statusText.textContent = `The spores spent all three hearts in ${level.name}.`;
+          showStateScreen("game-over");
           return true;
         }
         statusTitle.textContent = "Spore collision!";
@@ -746,6 +745,7 @@
             accuracyHint.textContent = `${accuracy}% match verified against the blueprint.`;
             updateTutorialDisplay();
             nextButton.disabled = false;
+            showStateScreen(levelIndex === levels.length - 1 ? "victory" : "level-clear", accuracy);
           } else {
             if (!failedAttempt) {
               failedAttempt = true;
@@ -754,10 +754,9 @@
               statusTitle.textContent = "Blueprint mismatch";
             }
             if (livesRemaining === 0) {
-              livesRemaining = 3;
-              startLevel(levelIndex, true);
-              statusTitle.textContent = "Chapter restarted";
-              statusText.textContent = `All hearts spent · ${level.name} reset with three hearts.`;
+              statusTitle.textContent = "Game over";
+              statusText.textContent = `The blueprint mismatch spent all three hearts in ${level.name}.`;
+              showStateScreen("game-over");
               return;
             }
             statusText.textContent = `All nodes touched · ${accuracy}% accuracy. One heart spent · ${livesRemaining} ${livesRemaining === 1 ? "heart" : "hearts"} remain. Trace closer or restart to retry.`;
